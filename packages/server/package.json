@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "tsx src/main.ts",
-    "start": "NODE_ENV=production tsx src/main.ts"
+    "start": "NODE_ENV=production tsx src/main.ts",
+    "e2e": "tsx scripts/e2e-merchant.mts",
+    "e2e:settle": "tsx scripts/simulate-settlement.mts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

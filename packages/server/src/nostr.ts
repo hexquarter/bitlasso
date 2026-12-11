@@ -71,9 +71,11 @@ const replicateMissing = async (results: Array<{ relay: string, events: Event[] 
             if (missing.length === 0) return Promise.resolve()
 
             console.log(`pushing ${missing.length} missing events to ${relay}`)
-            return Promise.allSettled(
-                missing.map(e => pool.publish([relay], e))
-            )
+            // SimplePool.publish returns one promise per relay: flatten before awaiting,
+            // otherwise relay rejections ("duplicate", etc.) become unhandled rejections
+            // that crash the whole process.
+            const perRelayPublishes = missing.flatMap((e) => Array.from(pool.publish([relay], e)))
+            return Promise.allSettled(perRelayPublishes)
         })
     )
 }

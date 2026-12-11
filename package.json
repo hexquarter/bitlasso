@@ -13,6 +13,7 @@
     "build:sdk": "npm run build --workspace=packages/sdk",
     "build:receipts": "npm run build --workspace=packages/receipts",
     "build:mcp": "npm run build --workspace=packages/mcp",
+    "build:ui": "npm run build --workspace=packages/ui",
     "test:receipts": "npm run test --workspace=packages/receipts",
     "lint": "npm run lint --workspace=packages/ui",
     "preview": "npm run preview --workspace=packages/ui",

@@ -113,7 +113,6 @@ const confirmPendingPayments = async (db: Database, keypair: KeyPair) => {
                     await publishRedeem(keypair, quote.request_id, redeemProof.amount, redeemProof.transactionId)
 
                     db.prepare('UPDATE quotes SET btc = ? WHERE request_id = ?').run(remainingBtc, quote.request_id)
-                    paymentRequest.amount - redeemProof.amount
                     posthog.capture({
                         distinctId: quote.request_id,
                         event: 'token_redemption_applied',

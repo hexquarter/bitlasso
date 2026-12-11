@@ -1,10 +1,23 @@
 import mailjet from 'node-mailjet'
 import { FullPaymentRequest } from '../nostr'
 
-const mj = mailjet.apiConnect(process.env.MJ_APIKEY_PUBLIC as string, process.env.MJ_APIKEY_PRIVATE as string)
+// Mailjet is optional: the server must not crash at startup when email
+// notifications are not configured. Clients are created lazily on first use.
+let __mj: ReturnType<typeof mailjet.apiConnect> | undefined
+const getMailjet = () => {
+  if (!__mj) {
+    const publicKey = process.env.MJ_APIKEY_PUBLIC
+    const privateKey = process.env.MJ_APIKEY_PRIVATE
+    if (!publicKey || !privateKey) {
+      throw new Error('Mailjet not configured (MJ_APIKEY_PUBLIC/MJ_APIKEY_PRIVATE missing)')
+    }
+    __mj = mailjet.apiConnect(publicKey, privateKey)
+  }
+  return __mj
+}
 
 const sendEmail = async (recipient: string, subject: string, html: string) => {
-  await mj.post('send').request({
+  await getMailjet().post('send').request({
     FromEmail: 'bitlasso@hexquarter.com',
     FromName: 'Bitlasso',
     Subject: subject,

@@ -171,7 +171,7 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
             <Label htmlFor="receipt-client">Client npub (enables countersignature)</Label>
             <Input id="receipt-client" placeholder="npub1…" value={clientNpub} onChange={(e) => setClientNpub(e.target.value)} />
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Switch id="receipt-agent" checked={isAgent} onCheckedChange={setIsAgent} />
               <Label htmlFor="receipt-agent" className="flex items-center gap-2 cursor-pointer">
@@ -198,7 +198,7 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
             </p>
           )}
           {!loading && rows.map((r) => (
-            <div key={r.coordinate} className="flex items-center gap-4 rounded-xl border border-border/40 bg-card px-4 py-3">
+            <div key={r.coordinate} className="flex items-center gap-3 sm:gap-4 rounded-xl border border-border/40 bg-card px-3 sm:px-4 py-3">
               <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${r.valid ? 'bg-primary/10' : 'bg-destructive/10'}`}>
                 <BadgeCheck className={`h-4 w-4 ${r.valid ? 'text-primary' : 'text-destructive'}`} />
               </div>

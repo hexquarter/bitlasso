@@ -4,7 +4,6 @@ import { AppRoot } from "./AppRoot"
 import { WalletProvider } from "./hooks/use-wallet"
 import { SettingsProvider } from "./hooks/use-settings"
 import { Toaster } from "sonner"
-import { PaymentPage } from "./pages/app/PaymentPage"
 import { useEffect, useRef } from "react"
 import { TermsPage } from "./pages/landing/TermsPage"
 import { PrivacyPage } from "./pages/landing/PrivacyPage"
@@ -49,9 +48,6 @@ export const Root = () => {
                         </SettingsProvider>
                     </WalletProvider>
                 } />
-                <Route path='/payment/:id' element={<SettingsProvider>
-                    <PaymentPage />
-                </SettingsProvider>} />
             </Routes>
             <Toaster />
             <ScrollToAnchor />

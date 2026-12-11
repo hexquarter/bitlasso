@@ -241,7 +241,7 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
             </p>
           )}
           {!loading && jobs.map((j) => (
-            <div key={j.coordinate} className="flex items-center gap-4 rounded-xl border border-border/40 bg-card px-4 py-3">
+            <div key={j.coordinate} className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-xl border border-border/40 bg-card px-4 py-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
                 <Bot className="h-4 w-4 text-primary" />
               </div>

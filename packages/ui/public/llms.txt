@@ -11,10 +11,10 @@ pure cryptography — no server, no database, no custody. Receipts live on publi
 Nostr relays.
 
 Receipts work for human freelancers and autonomous AI agents alike. Issuance
-is automated by default: a settled checkout auto-issues a receipt, and agents
-close the loop themselves with one MCP call (`record_paid_work`). Merchants can
-also publish bitcoin-budgeted job offers (kind 3090) that agents discover via
-the MCP server and fulfill — payment destination included in the offer.
+is automated by default: agents close the loop themselves with one MCP call
+(`record_paid_work`). Merchants can publish bitcoin-budgeted job offers
+(kind 3090) that agents discover via the MCP server and fulfill. Receipts can
+embed a `payment_to` lightning address, making the receipt directly payable.
 
 ## Core principles
 
@@ -47,9 +47,9 @@ the MCP server and fulfill — payment destination included in the offer.
 
 ## Money model
 
-The receipt protocol is free and open (MIT). Revenue comes from the optional
-hosted checkout ("Pro"): automated payment requests, settlement watching,
-notifications, and auto-issued receipts on settlement.
+The receipt protocol is free and open (MIT). The core is free and costs nothing to run. Future revenue:
+convenience tooling around the receipt loop (hosted verification/indexing,
+team receipt management) — never custody, never a platform tax on reputation.
 
 ## Links
 

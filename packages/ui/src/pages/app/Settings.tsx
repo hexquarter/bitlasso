@@ -28,28 +28,20 @@ export const SettingsPage = () => {
     const [mnemonic, setMnemonic] = useState<string[]>([])
     const [saveNotifLoading, setSaveNotifLoading] = useState(false)
     const [hasSecuredMnemonic, setHashSecureMnemonic] = useState(localStorage.getItem('BITLASSO_SECURED_MNEMONIC') || 'false')
-    const [jsSnippet, _setJsSnippet] = useState(`import { initializeWallet, Client } from '@bitlasso/sdk'
+    const [jsSnippet, _setJsSnippet] = useState(`// Automate your receipts — see README for MCP setup
+import * as Receipts from '@bitlasso/receipts'
+import { nip98 } from 'nostr-tools'
 
-const wallet = await initializeWallet({
-    seed: { type: 'mnemonic', mnemonic: '' },
-    breezApiKey: 'your-breez-api'
+// Sign the receipt with any Nostr key (wallet-derived, extension…)
+const draft = Receipts.draftWorkReceipt({
+    title: 'Delivered work',
+    amountSats: 25000,
+    paymentMethod: 'bolt11',
+    paymentRef: '<invoice or payment hash>',
+    agent: true,
 })
-
-// Your payment request data
-const paymentRequest = {
-    items: [
-      {
-        title: 'Consulting session',
-        description: '1 hour of consulting',
-        amount: 1000
-      }
-    ]
-}
-
-// Generate NIP-98 authentication
-const api = new Client()
-const response = await client.publishPaymentRequest(wallet, paymentRequest)
-`)
+const signed = await signer.sign(draft)
+await Receipts.publishEvent(signed)`)
 
     const [orgSettings, setOrgSettings] = useState<OrgSettings>({ name: '', vat: 0.0, registrationNumber: '' })
     const [orgSettingSaveLoading, setOrgSettingsSaveLoading] = useState(false)
@@ -453,14 +445,14 @@ const response = await client.publishPaymentRequest(wallet, paymentRequest)
                                     {!initializing &&
                                         <>
                                             <div className="flex flex-col gap-2">
-                                                <Label className="text-xs text-muted-foreground font-mono">Create payment request programmatically</Label>
+                                                <Label className="text-xs text-muted-foreground font-mono">Issue receipts programmatically</Label>
                                                 <p className="text-sm text-muted-foreground">
                                                     Our API uses <a href="https://github.com/nostr-protocol/nips/blob/master/98.md" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">NIP-98</a> authentication.
                                                     All requests must be signed with your Nostr private key
                                                 </p>
                                             </div>
                                             <div className="flex flex-col gap-2">
-                                                <Label className="text-xs text-muted-foreground font-mono">JavaScript example to create payment requests</Label>
+                                                <Label className="text-xs text-muted-foreground font-mono">JavaScript example to issue a work receipt</Label>
                                                 <div className="relative group">
                                                     <pre className="p-3 rounded-md bg-zinc-950 text-zinc-300 text-[10px] overflow-x-auto font-mono border border-zinc-800">
                                                         {jsSnippet}

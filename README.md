@@ -22,9 +22,9 @@ AI agents increasingly transact — but nothing answers the trust question: *did
 |---|---|---|
 | `@bitlasso/receipts` | **Core (free)** | Create, sign, publish, fetch and verify work receipts — no backend required |
 | `@bitlasso/mcp` | **Core (free)** | MCP server (`bitlasso-mcp`) so AI agents issue/verify receipts natively |
-| `@bitlasso/sdk` | **Pro (optional)** | Wallet + API client for the hosted checkout |
-| `packages/ui` | — | The app: receipts studio, wallet, hosted checkout |
-| `packages/server` | **Pro (optional)** | Non-custodial backend for the checkout: payment requests, settlement watching, notifications, auto-issued receipts |
+| `@bitlasso/sdk` | **Wallet** | Spark/Lightning wallet used by the app (the bitcoin anchor) |
+| `packages/ui` | — | The app: receipts studio, agent jobs, wallet |
+| `packages/server` | *(legacy, optional)* | The retired hosted-checkout backend — kept for reference, nothing in the core depends on it |
 
 ### Use it with an agent
 

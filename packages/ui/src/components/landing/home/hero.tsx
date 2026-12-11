@@ -106,7 +106,7 @@ export function HeroSection() {
                     </h1>
 
                     <p className="mt-8 max-w-lg text-pretty text-lg leading-[1.7] text-muted-foreground lg:mt-10 lg:text-xl">
-                        When work is delivered and paid in bitcoin, the receipt issues itself — from your checkout, or from your agent via MCP. Countersigned by the client, verifiable by anyone. No backend.
+                        When an agent (or you) delivers paid work, the receipt issues itself — payment address embedded, countersigned by the client, verifiable by anyone. No backend. No platform.
                     </p>
 
                     <div className="animate-fade-up opacity-0 delay-200 mt-12 w-full max-w-sm lg:hidden">

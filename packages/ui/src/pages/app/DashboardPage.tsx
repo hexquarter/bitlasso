@@ -1,55 +1,48 @@
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { useWallet } from "@/hooks/use-wallet"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { WalletCard } from "@/components/dashboard/wallet-card"
-import { PaymentRequestForm, type PaymentRequestData } from "@/components/dashboard/payment-request"
-import { PaymentTable, type PaymentRequestItem } from "@/components/dashboard/payment-table"
 import { WorkReceiptsPanel } from "@/components/dashboard/work-receipts"
 import { AgentJobsPanel } from "@/components/dashboard/agent-jobs"
 import { type Asset } from "@/components/dashboard/send"
 import { send } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
-import { AlertTriangleIcon, FileText, MoreHorizontal, Wallet2, Zap } from "lucide-react"
+import { AlertTriangleIcon, MoreHorizontal, Wallet2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { RevenueChart } from "@/components/dashboard/revenue-chart"
 
-import { Client, type Wallet, type BreezPayment, type SparkPayment, fetchSettings, fetchPaymentsRequest, subscribePayment, subscribeRedeem, type OrgSettings, RelayConfig } from "@bitlasso/sdk"
+import type { Wallet as WalletType, BreezPayment, SparkPayment } from "@bitlasso/sdk"
+import { fetchSettings, RelayConfig } from "@bitlasso/sdk"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useNavigate } from "react-router"
 import { IconMessageDollar } from "@tabler/icons-react"
-import { usePostHog } from "@posthog/react";
-import { useSettings } from "@/hooks/use-settings"
+import { usePostHog } from "@posthog/react"
 
 export const DashboardPage = () => {
     const relayConfig = new RelayConfig({ dev: import.meta.env.DEV })
     const { wallet } = useWallet()
-    const { settings } = useSettings()
     const navigate = useNavigate()
     const posthog = usePostHog()
+    void posthog
 
     const hasSecuredMnemonic = localStorage.getItem('BITLASSO_SECURED_MNEMONIC') || 'false'
 
     const [satsBalance, setSatsBalance] = useState(0n)
     const [addresses, setAddresses] = useState<{ btc: string, ln: string, spark: string } | null>(null)
     const [price, setPrice] = useState(0)
-    const [paymentRequests, setPaymentRequests] = useState<PaymentRequestItem[]>([])
     const [walletHistory, setWalletHistory] = useState<SparkPayment[]>([])
     const [notifSettingAlert, setNotifSettingAlert] = useState(false)
     const [walletLoading, setWalletLoading] = useState(true)
-    const [paymentRequestLoading, setPaymentRequestLoading] = useState(true)
     const [walletHistoryLoading, setWalletHistoryLoading] = useState(true)
     const [isSyncing, setIsSyncing] = useState(false)
-    const [orgSettings, setOrgSettings] = useState<OrgSettings | undefined>(undefined)
 
     const listenersAttached = useRef(false)
     const priceIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
     useEffect(() => {
         if (!wallet) return
-
 
         // Only attach listeners once per wallet instance
         if (!listenersAttached.current) {
@@ -67,12 +60,7 @@ export const DashboardPage = () => {
             }
 
             const onPaymentSent = async (payment: BreezPayment) => {
-                if (payment.details?.type == 'token') {
-                    toast.success(`Sent ${Number(payment.amount) / (10 ** payment.details.metadata.decimals)} ${payment.details.metadata.ticker}.`)
-                }
-                else {
-                    toast.success(`Sent ${payment.amount} sats`)
-                }
+                toast.success(`Sent ${payment.amount} sats`)
                 setIsSyncing(true) // synced event will clear this + refresh balance
                 await updateBalance(wallet)
                 setIsSyncing(false)
@@ -80,9 +68,7 @@ export const DashboardPage = () => {
 
             const onPaymentReceived = async (payment: BreezPayment) => {
                 setIsSyncing(true)
-                if (payment.method != 'token') {
-                    toast.success(`Received payment of ${Number(payment.amount)} sats`)
-                }
+                toast.success(`Received payment of ${Number(payment.amount)} sats`)
                 await updateBalance(wallet)
                 setIsSyncing(false)
             }
@@ -135,21 +121,17 @@ export const DashboardPage = () => {
             if (!userSettings?.notification || (userSettings.notification.email == undefined && userSettings.notification.npub == undefined)) {
                 setNotifSettingAlert(true)
             }
-            if (userSettings?.org) {
-                setOrgSettings(userSettings?.org)
-            }
         })()
     }, [wallet])
 
     const currency = localStorage.getItem('BITLASSO_CURRENCY') || 'USD'
 
-    const updateBalance = async (wallet: Wallet) => {
+    const updateBalance = async (wallet: WalletType) => {
         const balance = await wallet.getBalance()
         setSatsBalance(balance.balance)
     }
 
-    const fetchData = async (wallet: Wallet) => {
-        console.log(wallet.identityPubkey)
+    const fetchData = async (wallet: WalletType) => {
         void (async () => {
             const [btc, spark, ln] = await Promise.all([
                 wallet.getBitcoinAddress(),
@@ -157,12 +139,6 @@ export const DashboardPage = () => {
                 wallet.getLightningAddress(),
             ])
             setAddresses({ btc, spark, ln })
-        })()
-
-        void (async () => {
-            console.log('Refreshing payment requests and receipts...')
-            await refreshPaymentRequests()
-            setPaymentRequestLoading(false)
         })()
 
         void (async () => {
@@ -191,89 +167,19 @@ export const DashboardPage = () => {
         return priceInterval
     }
 
-    const refreshPaymentRequests = async () => {
-        if (!wallet) return []
-        const paymentRequests = await fetchPaymentsRequest(relayConfig, wallet)
-        setPaymentRequests(paymentRequests)
-
-        void (() => {
-            // Sync the last ones first: reverse order so newest payments get subscribed first
-            [...paymentRequests].reverse().forEach(payment => {
-                subscribePayment(relayConfig, payment.id, async (settleTx, settlementMode) => {
-                    setPaymentRequests(prev =>
-                        prev.map(p =>
-                            p.id === payment.id
-                                ? { ...p, settleTx, settlementMode }
-                                : p
-                        )
-                    );
-                })
-
-                subscribeRedeem(relayConfig, payment.id, (redeemAmount, redeemTx) => {
-                    setPaymentRequests(prev =>
-                        prev.map(p =>
-                            p.id === payment.id
-                                ? { ...p, redeemAmount, redeemTx }
-                                : p
-                        )
-                    );
-                })
-            })
-        })()
-    }
-
-    const handlePaymentRequest = async (data: PaymentRequestData) => {
-        if (!wallet) {
-            return
-        }
-
-        const paymentRequest = {
-            items: data.items,
-            discountRate: data.discountRate
-        }
-        const client = new Client({ dev: import.meta.env.DEV });
-        try {
-            const response = await client.publishPaymentRequest(wallet, paymentRequest)
-            console.log(`Payment request response`, response)
-
-            await refreshPaymentRequests()
-            void (() => posthog?.capture('payment_request_created', {
-                amount_usd: data.items.reduce((sum, item) => sum + item.amount, 0),
-                discount_rate: data.discountRate,
-            }))()
-            toast.success('Payment request created successfully')
-        }
-        catch (e) {
-            const error = e as Error
-            toast.error(error.message)
-        }
-    }
-
     const handleSend = async (method: 'spark' | 'lightning' | 'bitcoin', asset: Asset, amount: number, recipient: string) => {
         if (!wallet) return
         await send(wallet, asset, amount, recipient, method)
     }
 
-    const revenuePayments = useMemo(() => {
-        return paymentRequests
-            .filter(p => p.settleTx !== undefined)
-            .map((p) => ({ date: p.createdAt, amount: p.amount }))
-    }, [paymentRequests])
-
-    const revenue = useMemo(() => {
-        return paymentRequests.filter(p => p.settleTx !== undefined).reduce((acc, p) => p.amount + acc, 0)
-    }, [paymentRequests])
-
-    const pendingPayments = useMemo(() => {
-        return paymentRequests.filter(p => p.settleTx === undefined).length
-    }, [paymentRequests])
-
     return (
-        <div className="flex flex-col w-full gap-10">
+        <div className="flex flex-col w-full gap-6 md:gap-10">
             <div className="flex flex-col gap-2">
-                <div className="flex flex-col gap-2 justify-between">
-                    <h1 className="text-4xl font-serif font-normal text-foreground flex md:items-center justify-between md:flex-row flex-col">Dashboard</h1>
-                    <h2 className="text-1xl font-light text-muted-foreground">Turn paid work into Bitcoin-anchored receipts that reward repeat clients.</h2>
+                <div className="flex flex-col gap-4 md:justify-between md:flex-row">
+                    <div className="flex flex-col gap-2">
+                        <p className="font-serif text-2xl md:text-3xl tracking-tight">Your receipts, your reputation.</p>
+                        <p className="text-sm text-muted-foreground">Issue receipts automatically, post jobs for agents, and confirm deliveries — all without a platform.</p>
+                    </div>
                 </div>
                 {hasSecuredMnemonic == 'false' && <Alert className="py-5">
                     <AlertTriangleIcon />
@@ -291,148 +197,66 @@ export const DashboardPage = () => {
                     <AlertTitle>Be notified when you're paid</AlertTitle>
                     <AlertDescription className="flex flex-col gap-2">
                         <div className="flex flex-col">
-                            <p>You can active notifications to get updates when your payment is processed.</p>
+                            <p>You can activate notifications to get updates when a receipt is countersigned or a payment arrives.</p>
                         </div>
                         <div><Button variant='outline' className="h-4 text-xs p-4 mt-0" onClick={() => navigate('/app/settings')}>Enable notifications</Button></div>
                     </AlertDescription>
                 </Alert>}
             </div>
 
+            {/* Core: work receipts */}
             {wallet && <WorkReceiptsPanel wallet={wallet} />}
-            <div className="grid lg:grid-cols-3 gap-2">
-                <Card className="col-span-1">
+
+            {/* Core: agent jobs with embedded payment */}
+            {wallet && <AgentJobsPanel wallet={wallet} />}
+
+            {/* Wallet */}
+            <div className="w-full">
+                {walletLoading && <Card className="h-full">
                     <CardHeader className="font-mono uppercase tracking-wider text-gray-500 text-xs flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                            <span className="bg-primary/10 p-3 rounded-full items-center"><Zap className="h-4 w-4 text-primary" /></span>
-                            Total revenue
+                        <div className="flex gap-2 items-center">
+                            <div className="bg-primary/10 p-3 rounded-full items-center"><Wallet2 className="h-4 w-4 text-primary" /></div>
+                            Wallet
                         </div>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <div className="flex gap-1 items-center">
+                                    <Button variant="ghost" className="h-8 w-8 p-0 rounded-full">
+                                        <MoreHorizontal className="h-4 w-4" />
+                                    </Button>
+                                    <span className="sr-only">Open menu</span>
+                                </div>
+                            </DropdownMenuTrigger>
+                        </DropdownMenu>
                     </CardHeader>
-                    {paymentRequestLoading && <CardContent className="flex flex-col gap-5">
-                        <Skeleton className="h-10 w-1/4" />
-                        <Skeleton className="h-50 w-full" />
-                    </CardContent>}
-                    {!paymentRequestLoading && <CardContent className="flex flex-col gap-10">
-                        <span className="text-2xl font-semibold">{Intl.NumberFormat(navigator.language || "en-US", { style: 'currency', currency: 'USD' }).format(revenue)}</span>
-                        <RevenueChart chartData={revenuePayments} />
-                    </CardContent>}
-                </Card>
-                <div className="flex flex-col gap-2 col-span-1">
-                    <Card className="flex-1">
-                        <CardHeader className="font-mono uppercase tracking-wider text-gray-500 text-xs flex justify-between items-center">
-                            <div className="flex items-center gap-2">
-                                <span className="bg-primary/10 p-3 rounded-full items-center"><FileText className="h-4 w-4 text-primary" /></span>
-                                Activated payments
-                            </div>
-                        </CardHeader>
-                        {paymentRequestLoading && <CardContent className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-1/6" />
-                            <Skeleton className="h-10 w-1/4" />
-                        </CardContent>}
-                        {!paymentRequestLoading && <CardContent className="flex flex-col gap-2">
-                            <span className="text-2xl font-semibold">{paymentRequests.length}</span>
-                            <span className="text-xs text-muted-foreground">{pendingPayments} pendings</span>
-                        </CardContent>}
-                    </Card>
-                </div>
-                <div className="flex flex-col gap-2 col-span-1">
-                    <div className="flex-1">
-                        {walletLoading && <Card className="lg:col-span-1 h-full">
-                            <CardHeader className="font-mono uppercase tracking-wider text-gray-500 text-xs flex justify-between items-center">
-                                <div className="flex gap-2 items-center">
-                                    <div className="bg-primary/10 p-3 rounded-full items-center"><Wallet2 className="h-4 w-4 text-primary" /></div>
-                                    Wallet
-                                </div>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <div className="flex gap-1 items-center">
-                                            <Button variant="ghost" className="h-8 w-8 p-0 rounded-full">
-                                                <MoreHorizontal className="h-4 w-4" />
-                                            </Button>
-                                            <span className="sr-only">Open menu</span>
-                                        </div>
-                                    </DropdownMenuTrigger>
-                                </DropdownMenu>
-                            </CardHeader>
 
-                            <CardContent className="flex flex-col gap-5">
-                                <div className="flex flex-col gap-2">
-                                    <Skeleton className="h-9 w-1/5" />
-                                    <Skeleton className="h-5 w-1/4" />
-                                </div>
-                                <div className="flex gap-2">
-                                    <Skeleton className="h-10 w-10" />
-                                    <Skeleton className="h-10 w-10" />
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <Skeleton className="h-50 w-full" />
-                                </div>
-                            </CardContent>
-                        </Card>
-                        }
-                        {!walletLoading && wallet && addresses &&
-                            <WalletCard
-                                isSyncing={isSyncing}
-                                addresses={addresses}
-                                satsBalance={Number(satsBalance)}
-                                                                price={price}
-                                currency={currency}
-                                onSend={handleSend}
-                                payments={walletHistory}
-                                wallet={wallet}
-                                walletHistoryLoading={walletHistoryLoading}
-                            />}
-
-                    </div>
-                </div>
-            </div>
-            <div className="grid 2xl:grid-cols-3 gap-2">
-                {wallet && <Card className="lg:col-span-2" id="payments">
-                    <CardHeader className="flex flex-col">
-                        <CardTitle className="flex lg:flex-row flex-col justify-between w-full gap-5">
-                            <div className="flex flex-col lg:flex-row lg:justify-between lg:w-full gap-2">
-                                <p className="border-primary/40 flex gap-2 font-serif font-light text-2xl">Payment requests</p>
-                                {paymentRequestLoading && <Skeleton className="h-10 w-40" />}
-                                {!paymentRequestLoading && settings && <CardAction className='w-full lg:w-auto'>
-                                    <PaymentRequestForm settings={settings} orgSettings={orgSettings} onSubmit={handlePaymentRequest} price={price} />
-                                </CardAction>}
-                            </div>
-                        </CardTitle>
-                        <CardDescription>Request Bitcoin payments from your clients.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {paymentRequestLoading &&
-                            <div className="flex w-full flex-col gap-2">
-                                {Array.from({ length: 5 }).map((_, index) => (
-                                    <div className="flex gap-4" key={index}>
-                                        <Skeleton className="h-10 w-2/8" />
-                                        <Skeleton className="h-10 w-1/8" />
-                                        <Skeleton className="h-10 w-2/8" />
-                                        <Skeleton className="h-10 w-2/8" />
-                                        <Skeleton className="h-10 w-1/8" />
-                                    </div>
-                                ))}
-                            </div>
-                        }
-                        {!paymentRequestLoading &&
-                            <div className="md:max-w-full max-w-xs">
-                                <PaymentTable
-                                    data={paymentRequests.map(r => ({
-                                        createdAt: r.createdAt,
-                                        amount: r.amount,
-                                        description: r.items?.map(i => i.title).join(','),
-                                        settleTx: r.settleTx,
-                                        discountRate: r.discountRate,
-                                        id: r.id,
-                                        redeemAmount: r.redeemAmount,
-                                        redeemTx: r.redeemTx,
-                                        settlementMode: r.settlementMode,
-                                        sharingKey: r.sharingKey
-                                    }))} />
-                            </div>
-                        }
+                    <CardContent className="flex flex-col gap-5">
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-9 w-1/5" />
+                            <Skeleton className="h-5 w-1/4" />
+                        </div>
+                        <div className="flex gap-2">
+                            <Skeleton className="h-10 w-10" />
+                            <Skeleton className="h-10 w-10" />
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-50 w-full" />
+                        </div>
                     </CardContent>
-                </Card>}
-                {wallet && <AgentJobsPanel wallet={wallet} />}
+                </Card>
+                }
+                {!walletLoading && wallet && addresses &&
+                    <WalletCard
+                        isSyncing={isSyncing}
+                        addresses={addresses}
+                        satsBalance={Number(satsBalance)}
+                        price={price}
+                        currency={currency}
+                        onSend={handleSend}
+                        payments={walletHistory}
+                        wallet={wallet}
+                        walletHistoryLoading={walletHistoryLoading}
+                    />}
             </div>
         </div>
     )

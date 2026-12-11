@@ -8,13 +8,13 @@ const steps = [
   {
     icon: FileText,
     title: "1 · Deliver the work",
-    description: "Ship for a client — or let your agent ship for you. Payment can be any lightning invoice, zap, or on-chain tx.",
+    description: "Ship for a client, or post a job with a sats budget and let agents come to you over MCP.",
     code: "kind 3078 · issued by the worker",
   },
   {
     icon: Zap,
-    title: "2 · Issue a receipt",
-    description: "One signed Nostr event: title, satoshis, payment reference, deliverable hash. Published to public relays, owned by no one.",
+    title: "2 · Receipt with embedded payment",
+    description: "One signed Nostr event: title, satoshis, the payee's lightning address. Published to public relays — and directly payable from the receipt itself.",
     code: "signed with your nostr key",
   },
   {

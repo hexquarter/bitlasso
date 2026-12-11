@@ -68,6 +68,71 @@ There is no durable mechanism in B2B — or human-to-agent — relationships to:
 - No financial engineering
 - No custody of funds
 
+## Run & test locally
+
+### 1. The landing page + app (UI only, no backend needed)
+
+```sh
+npm install
+npm run build:sdk          # the UI imports @bitlasso/sdk
+npm run dev                # vite dev server → http://localhost:5173
+```
+
+The landing page (`/`), protocol and developers pages work with no backend.
+The app (`/app`) and payment pages (`/payment/:id`) read/write Nostr events on
+public relays and use the hosted API for checkout creation.
+
+### 2. Full stack: local server + embedded relay (simulated payments)
+
+Spark's SDK is mainnet-only (no regtest), so the verification uses a throwaway
+wallet with no funds: invoices are really created on Spark infra, and
+settlement is simulated at the protocol level.
+
+```sh
+# generate a test identity + mnemonic and write packages/server/.env
+cd packages/server
+npx tsx -e "
+import { generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
+import { generateMnemonic } from '@scure/bip39';
+import { wordlist } from '@scure/bip39/wordlists/english';
+const sk = generateSecretKey();
+console.log(JSON.stringify({ nsec: nip19.nsecEncode(sk), npub: nip19.npubEncode(getPublicKey(sk)), mnemonic: generateMnemonic(wordlist, 128) }));
+" > /tmp/bitlasso-test-env.json
+
+cat > .env <<EOF
+NSEC=<nsec from above>
+NPUB=<npub from above>
+SPARK_MNEMONIC=<mnemonic from above>
+PORT=4100
+BACKEND_RELAY_URL=ws://127.0.0.1:4100/nostr
+INTERVAL_PENDING_PAYMENTS_CONF=5000
+EOF
+
+npm run dev                # server on :4100 with embedded Nostr relay
+```
+
+Then exercise the full merchant flow:
+
+```sh
+npm run e2e                # merchant settings → NIP-98 auth → payment request
+                           # → BOLT11 invoice → price quote → earn intent
+npm run e2e:settle         # simulate settlement → verify the settle state
+                           # machine via the server's own read path
+```
+
+### 3. Receipts protocol (backendless, public relays)
+
+```sh
+npm run test:receipts      # crypto unit tests (no network)
+```
+
+For a live round trip against public relays, use the MCP server:
+
+```sh
+cd packages/mcp && npm run build
+BITLASSO_NSEC=nsec1... node dist/index.js   # connect your MCP client to it
+```
+
 ## Development
 
 A monorepo containing the BitLasso SDK and UI application, with the UI fully integrated to use the SDK for all API operations.

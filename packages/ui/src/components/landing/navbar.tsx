@@ -49,7 +49,7 @@ export function Navbar() {
                         to="/app"
                         className="hidden rounded-full bg-foreground px-6 py-2 text-[13px] font-medium text-background transition-all duration-300 hover:opacity-85 md:inline-flex"
                     >
-                        Start accepting sats
+                        Issue a receipt
                     </Link>
 
                     <button

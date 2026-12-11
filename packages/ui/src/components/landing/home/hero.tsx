@@ -1,8 +1,45 @@
 "use client"
 
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, BadgeCheck, ShieldCheck } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router";
+
+function ReceiptCard() {
+    return (
+        <div className="relative mx-auto w-full max-w-md">
+            {/* back card: client countersignature */}
+            <div className="absolute -bottom-8 -right-6 w-full rounded-2xl border border-border/30 bg-white/90 p-5 shadow-xl backdrop-blur-sm">
+                <div className="flex items-center gap-2 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
+                    <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                    kind 3079 · countersigned
+                </div>
+                <p className="mt-2 text-sm text-foreground">Client confirmed delivery</p>
+            </div>
+
+            {/* front card: the receipt */}
+            <div className="relative rounded-2xl border border-border/40 bg-white p-6 shadow-2xl">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
+                        <BadgeCheck className="h-3.5 w-3.5 text-primary" />
+                        kind 3078 · work receipt
+                    </div>
+                </div>
+                <p className="mt-4 font-serif text-2xl text-foreground">Landing page build</p>
+                <div className="mt-5 space-y-2.5 font-mono text-[12.5px] text-muted-foreground">
+                    <div className="flex justify-between"><span>amount</span><span className="text-foreground">25,000 sats</span></div>
+                    <div className="flex justify-between"><span>payment</span><span className="text-foreground">bolt11 ✓ settled</span></div>
+                    <div className="flex justify-between"><span>deliverable</span><span className="text-foreground">sha256:9f2a…</span></div>
+                    <div className="flex justify-between"><span>agent</span><span className="text-foreground">claude-code v1.2</span></div>
+                    <div className="flex justify-between"><span>relays</span><span className="text-foreground">nos.lol · damus</span></div>
+                </div>
+                <div className="mt-5 flex items-center gap-2 rounded-xl bg-primary/5 px-4 py-3">
+                    <BadgeCheck className="h-4 w-4 text-primary" />
+                    <p className="text-[13px] text-foreground">Signature valid · verified offline</p>
+                </div>
+            </div>
+        </div>
+    )
+}
 
 function AnimatedNumber({ target, suffix = "", prefix = "" }: { target: number; suffix?: string; prefix?: string }) {
     const [value, setValue] = useState(0)
@@ -49,65 +86,47 @@ export function HeroSection() {
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
                             <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
                         </span>
-                        <span className="font-mono text-[11px] font-medium tracking-[0.15em] text-muted-foreground uppercase">Accept sats instantly</span>
+                        <span className="font-mono text-[11px] font-medium tracking-[0.15em] text-muted-foreground uppercase">Backendless · Nostr-native · MCP-ready</span>
                     </div>
                 </div>
 
                 {/* Image preview - right side on lg screens */}
                 <div className="animate-fade-up opacity-0 delay-200 absolute 2xl:right-0 right-40 top-1/2 hidden -translate-y-1/2 lg:block lg:w-1/3">
-                    <div className="absolute overflow-hidden rounded-2xl border border-border/20 shadow-2xl z-110 top-20 left-30 w-1/2 ">
-                        <img
-                            src="/payment_request_2.png"
-                            alt="Bitlasso Dashboard Preview"
-                            className=""
-                        />
-                    </div>
-                    <div className="relative overflow-hidden rounded-2xl border border-border/20 shadow-2xl">
-                        <img
-                            src="/image.png"
-                            alt="Bitlasso Dashboard Preview"
-                            className="h-full w-full object-cover"
-                        />
-                    </div>
+                    <ReceiptCard />
                 </div>
 
                 {/* Center - Main headline */}
                 <div className="animate-fade-up opacity-0 delay-100 my-auto flex flex-col items-start mt-10">
                     <h1 className="max-w-5xl lg:max-w-4xl font-serif text-[clamp(3rem,8vw,8.5rem)] lg:text-[clamp(3rem,4vw,8.5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-foreground">
-                        Turn work into
+                        Proof of work,
                         <br />
-                        <span className="italic text-primary">repeating</span>
-                        <br />revenue
+                        <span className="text-primary">signed.</span>
+                        <br />
+                        Verified by anyone.
                     </h1>
 
                     <p className="mt-8 max-w-lg text-pretty text-lg leading-[1.7] text-muted-foreground lg:mt-10 lg:text-xl">
-                        Accept recurring Bitcoin payments with Lightning-powered checkouts that automatically reward loyal customers.
+                        BitLasso issues verifiable work receipts on Nostr — signed by the worker, countersigned by the client, anchored to bitcoin. No backend. No custody. Nothing to trust except signatures.
                     </p>
 
-                    <div className="animate-fade-up opacity-0 delay-200 right-0 top-1/2 lg:hidden -translate-y-1/2 ">
-                        <div className="relative overflow-hidden rounded-2xl border border-border/20 shadow-2xl z-110 top-80 left-20 w-1/2 ">
-                            <img
-                                src="/payment.png"
-                                alt="Bitlasso Dashboard Preview"
-                                className=""
-                            />
-                        </div>
-                        <div className="relative overflow-hidden rounded-2xl border border-border/20 shadow-2xl">
-                            <img
-                                src="/image.png"
-                                alt="Bitlasso Dashboard Preview"
-                                className="h-full w-full object-cover"
-                            />
-                        </div>
+                    <div className="animate-fade-up opacity-0 delay-200 mt-12 w-full max-w-sm lg:hidden">
+                        <ReceiptCard />
                     </div>
 
-                    <div className="lg:mt-10 flex flex-col">
+                    <div className="lg:mt-10 flex flex-col sm:flex-row gap-4">
                         <Link
                             to="/app"
-                            className="flex items-center gap-3 rounded-full bg-foreground px-8 py-4 text-[15px] font-medium text-background transition-all duration-300 hover:shadow-lg hover:shadow-foreground/10 "
+                            className="flex items-center justify-center gap-3 rounded-full bg-foreground px-8 py-4 text-[15px] font-medium text-background transition-all duration-300 hover:shadow-lg hover:shadow-foreground/10"
                         >
-                            Create your checkout
-                            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                            Issue your first receipt
+                            <ArrowRight className="h-4 w-4" />
+                        </Link>
+                        <Link
+                            to="/developers"
+                            className="flex items-center justify-center gap-3 rounded-full border border-border/60 bg-card/60 px-8 py-4 text-[15px] font-medium text-foreground backdrop-blur-sm transition-all duration-300 hover:border-border"
+                        >
+                            For AI agents → MCP
+                            <ArrowRight className="h-4 w-4" />
                         </Link>
                     </div>
                 </div>
@@ -122,9 +141,9 @@ export function HeroSection() {
                             //     { value: 0, prefix: "", suffix: "", label: "platform fee" },
                             // ]
                             [
-                                { value: 100, suffix: "%", label: "Keep your revenue" },
-                                { value: 10, prefix: "<", suffix: "s", label: "Lightning settlement" },
-                                { value: 0, prefix: "$", suffix: "", label: "Platform fee" },
+                                { value: 0, suffix: "", label: "Servers to trust" },
+                                { value: 2, suffix: "", label: "Signatures: worker + client" },
+                                { value: 1, prefix: "", suffix: "₿", label: "Anchored to bitcoin" },
                             ]
                                 .map((stat) => (
                                     <div key={stat.label}>

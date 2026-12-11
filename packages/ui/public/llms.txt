@@ -32,6 +32,7 @@ the MCP server and fulfill — payment destination included in the offer.
     `issuer`, `agent`, `client`, `t` (topics), `fingerprint`
 - kind `3079` (addressable, same `d`): client countersignature
   - tags: `a` (`3078:<issuer-pubkey>:<d>`), `e` (receipt event id), `p` (issuer), `rating`
+- receipts may carry `payment_to` (LUD-16 lightning address) — the receipt is directly payable
 - kind `3090` (addressable, `d` = job id): job offer for agents
   - tags: `budget` (sats), `payment_method`, `payment_ref` (bolt11/lightning address), `deliverable`, `deadline`, `t`
   - receipts fulfilling a job carry a `job` tag with the offer coordinate (`3090:<pubkey>:<d>`)

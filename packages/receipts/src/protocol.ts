@@ -12,6 +12,9 @@ export const WORK_RECEIPT_KIND = 3078;
 /** Addressable event (NIP-33) carrying a client countersignature for a receipt. */
 export const WORK_CONFIRMATION_KIND = 3079;
 
+/** Addressable event (NIP-33) offering a job to agents (or humans). */
+export const JOB_OFFER_KIND = 3090;
+
 export type PaymentMethod = 'bolt11' | 'payment_hash' | 'spark' | 'onchain' | 'none';
 
 export interface WorkReceiptData {
@@ -39,6 +42,8 @@ export interface WorkReceiptData {
   tags?: string[];
   /** Client's Nostr pubkey (hex) the receipt is issued to; enables countersigning */
   client?: string;
+  /** Job offer coordinate (`3090:<pubkey>:<d>`) this receipt fulfills */
+  job?: string;
   /** Explicit d-tag value; a random one is generated if omitted */
   id?: string;
   /** Creation time (seconds); defaults to now */
@@ -62,7 +67,30 @@ export interface ParsedReceipt {
   tags: string[];
   /** Pubkey hex of the client, if a countersigned client is bound */
   client?: string;
+  /** Job offer coordinate this receipt fulfills */
+  job?: string;
   /** Addressable event coordinate a/npub form: `3078:<pubkey>:<d>` */
+  coordinate: string;
+}
+
+/** A parsed job offer (kind 3090). */
+export interface ParsedJobOffer {
+  id: string;
+  pubkey: string;
+  createdAt: number;
+  title: string;
+  description?: string;
+  /** Budget in satoshis */
+  budgetSats?: number;
+  paymentMethod: PaymentMethod;
+  /** Where to send the payment: bolt11 invoice, lightning address, etc. */
+  paymentRef?: string;
+  /** Expected proof of delivery (sha256, URI, description) */
+  deliverable?: string;
+  /** Unix seconds; job offers expire after this */
+  deadline?: number;
+  tags: string[];
+  /** Addressable event coordinate: `3090:<pubkey>:<d>` */
   coordinate: string;
 }
 

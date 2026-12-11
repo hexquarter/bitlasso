@@ -238,6 +238,156 @@ server.tool(
   },
 );
 
+server.tool(
+  'record_paid_work',
+  'The atomic agent loop: record work that was performed AND paid in one call — creates the signed receipt (kind 3078), publishes it to relays, and returns the coordinate. This is how an agent closes the loop after delivering work and receiving payment.',
+  {
+    title: z.string().describe('What was delivered'),
+    amount_sats: z.number().int().positive().optional(),
+    payment_method: z.enum(['bolt11', 'payment_hash', 'spark', 'onchain', 'none']).optional(),
+    payment_ref: z.string().optional().describe('Invoice / payment hash / tx proving the payment'),
+    deliverable: z.string().optional().describe('sha256 of the deliverable, or URI'),
+    job_coordinate: z.string().optional().describe('Job offer coordinate (3090:<pubkey>:<d>) if fulfilling a posted job'),
+    client_npub: z.string().optional().describe('Client npub to bind (enables countersignature)'),
+    issuer_name: z.string().optional().describe('e.g. "claude-code v1.2"'),
+    publish: z.boolean().optional(),
+  },
+  async (args) => {
+    let sk: Uint8Array;
+    try {
+      sk = loadSecretKey();
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Cannot record work: ${(err as Error).message}` }] };
+    }
+    let client: string | undefined;
+    if (args.client_npub) {
+      try {
+        const decoded = nip19.decode(args.client_npub) as unknown as { type: string; data: unknown };
+        if (decoded.type !== 'npub') throw new Error('not an npub');
+        client = decoded.data as string;
+      } catch {
+        return { content: [{ type: 'text' as const, text: 'client_npub must be a valid npub1... string' }] };
+      }
+    }
+    const event = Receipts.createWorkReceipt(sk, {
+      title: args.title,
+      amountSats: args.amount_sats,
+      paymentMethod: args.payment_method ?? (args.payment_ref ? 'bolt11' : 'none'),
+      paymentRef: args.payment_ref,
+      deliverable: args.deliverable,
+      job: args.job_coordinate,
+      issuerName: args.issuer_name,
+      agent: true,
+      client,
+    });
+    const verification = Receipts.verifyWorkReceipt(event);
+    let published = 'not published (dry run)';
+    if (args.publish !== false) {
+      try {
+        const ok = await Receipts.publishEvent(event, relaysFromEnv() ?? Receipts.DEFAULT_RELAYS);
+        published = ok.length ? `published to ${ok.length} relays` : 'no relay accepted the event';
+      } catch (err) {
+        published = `publish failed: ${(err as Error).message}`;
+      }
+    }
+    const out = [
+      `✅ Paid work recorded.`,
+      `Receipt id: ${verification.id} | valid: ${verification.valid}`,
+      `Coordinate: 3078:${event.pubkey}:${verification.id}`,
+      `Status: ${published}`,
+      'Next: the client can countersign (kind 3079) to confirm. This receipt is now part of the agent\'s permanent, verifiable track record.',
+    ];
+    return { content: [{ type: 'text' as const, text: out.join('\n') }] };
+  },
+);
+
+server.tool(
+  'publish_job_offer',
+  'Publish a job offer (kind 3090): work to be performed by an agent, with a bitcoin budget and payment destination. Agents discover it via list_open_jobs. Requires BITLASSO_NSEC.',
+  {
+    title: z.string(),
+    description: z.string().optional(),
+    budget_sats: z.number().int().positive().optional(),
+    payment_method: z.enum(['bolt11', 'spark', 'onchain', 'none']).optional().describe('How the agent will be paid'),
+    payment_ref: z.string().optional().describe('Where to send payment: bolt11 invoice, lightning address (user@host), spark address…'),
+    deliverable: z.string().optional().describe('Expected proof of delivery (sha256, URI, or description)'),
+    deadline_hours: z.number().int().positive().optional().describe('Offer expires in N hours'),
+    tags: z.array(z.string()).optional(),
+    publish: z.boolean().optional(),
+  },
+  async (args) => {
+    let sk: Uint8Array;
+    try {
+      sk = loadSecretKey();
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Cannot publish job: ${(err as Error).message}` }] };
+    }
+    const event = Receipts.createJobOffer(sk, {
+      title: args.title,
+      description: args.description,
+      budgetSats: args.budget_sats,
+      paymentMethod: args.payment_method,
+      paymentRef: args.payment_ref,
+      deliverable: args.deliverable,
+      deadline: args.deadline_hours ? Math.floor(Date.now() / 1000) + args.deadline_hours * 3600 : undefined,
+      tags: args.tags,
+    });
+    const parsed = Receipts.parseJobOffer(event);
+    let published = 'not published (dry run)';
+    if (args.publish !== false) {
+      try {
+        const ok = await Receipts.publishEvent(event, relaysFromEnv() ?? Receipts.DEFAULT_RELAYS);
+        published = ok.length ? `published to ${ok.length} relays` : 'no relay accepted the offer';
+      } catch (err) {
+        published = `publish failed: ${(err as Error).message}`;
+      }
+    }
+    const out = [
+      `Job offer published: "${args.title}"`,
+      `Coordinate: ${parsed?.coordinate}`,
+      parsed?.budgetSats ? `Budget: ${parsed.budgetSats} sats` : '',
+      parsed?.paymentRef ? `Pay to: ${parsed.paymentRef}` : '',
+      parsed?.deadline ? `Expires: ${new Date(parsed.deadline * 1000).toISOString()}` : '',
+      `Status: ${published}`,
+      'Agents will discover this via list_open_jobs. When work is delivered, verify the receipt and countersign it.',
+    ].filter(Boolean);
+    return { content: [{ type: 'text' as const, text: out.join('\n') }] };
+  },
+);
+
+server.tool(
+  'list_open_jobs',
+  'List open job offers (kind 3090) on relays — bitcoin-budgeted work that agents can fulfill. Optionally filter by a publisher npub.',
+  {
+    publisher_npub: z.string().optional().describe('Only offers from this npub'),
+    relays: z.array(z.string()).optional(),
+    include_expired: z.boolean().optional(),
+  },
+  async (args) => {
+    let authors: string[] | undefined;
+    if (args.publisher_npub) {
+      try {
+        const decoded = nip19.decode(args.publisher_npub) as unknown as { type: string; data: unknown };
+        if (decoded.type !== 'npub') throw new Error('not an npub');
+        authors = [decoded.data as string];
+      } catch {
+        return { content: [{ type: 'text' as const, text: 'publisher_npub must be a valid npub1... string' }] };
+      }
+    }
+    try {
+      const offers = await Receipts.fetchJobOffers({ authors, relays: args.relays?.length ? args.relays : relaysFromEnv(), includeExpired: args.include_expired });
+      if (!offers.length) return { content: [{ type: 'text' as const, text: 'No open job offers found on the relays.' }] };
+      const lines = offers.map((o) => {
+        const p = o.parsed;
+        return `- "${p.title}" | budget: ${p.budgetSats ?? '?'} sats | pay: ${p.paymentMethod}${p.paymentRef ? ` (${p.paymentRef})` : ''} | coordinate: ${p.coordinate}${p.deadline ? ` | expires: ${new Date(p.deadline * 1000).toISOString()}` : ''}`;
+      });
+      return { content: [{ type: 'text' as const, text: `${offers.length} open job(s):\n\n${lines.join('\n')}\n\nTo fulfill one: do the work, then call record_paid_work with job_coordinate set to the offer coordinate.` }] };
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Relay fetch failed: ${(err as Error).message}` }] };
+    }
+  },
+);
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);

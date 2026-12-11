@@ -106,7 +106,7 @@ export function HeroSection() {
                     </h1>
 
                     <p className="mt-8 max-w-lg text-pretty text-lg leading-[1.7] text-muted-foreground lg:mt-10 lg:text-xl">
-                        BitLasso issues verifiable work receipts on Nostr — signed by the worker, countersigned by the client, anchored to bitcoin. No backend. No custody. Nothing to trust except signatures.
+                        When work is delivered and paid in bitcoin, the receipt issues itself — from your checkout, or from your agent via MCP. Countersigned by the client, verifiable by anyone. No backend.
                     </p>
 
                     <div className="animate-fade-up opacity-0 delay-200 mt-12 w-full max-w-sm lg:hidden">

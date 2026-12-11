@@ -2,9 +2,12 @@ import { finalizeEvent, generateSecretKey, getEventHash, getPublicKey, verifyEve
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
 import {
+  JOB_OFFER_KIND,
   WORK_CONFIRMATION_KIND,
   WORK_RECEIPT_KIND,
+  type ParsedJobOffer,
   type ParsedReceipt,
+  type PaymentMethod,
   type ReceiptVerification,
   type WorkReceiptData,
 } from './protocol.js';
@@ -66,6 +69,7 @@ export function buildReceiptTags(data: WorkReceiptData): string[][] {
   if (data.issuerName) tags.push(['issuer', data.issuerName]);
   if (data.agent) tags.push(['agent', 'true']);
   if (data.tags?.length) for (const t of data.tags) tags.push(['t', t]);
+  if (data.job) tags.push(['job', data.job]);
   tags.push(['fingerprint', contentFingerprint(data)]);
   return tags;
 }
@@ -220,12 +224,90 @@ export function parseWorkReceipt(event: NostrEvent): ParsedReceipt | null {
     agent: tagValue(event, 'agent') === 'true',
     tags: tagValues(event, 't'),
     client: tagValue(event, 'client'),
+    job: tagValue(event, 'job'),
     coordinate: `3078:${event.pubkey}:${d}`,
   };
 }
 
-function hexToBytes(hex: string): Uint8Array {
-  if (hex.length % 2 !== 0) throw new Error('invalid hex key length');
+export interface JobOfferData {
+  title: string;
+  description?: string;
+  /** Budget in satoshis */
+  budgetSats?: number;
+  paymentMethod?: PaymentMethod;
+  /** Where to send payment: bolt11 invoice, lightning address, spark, … */
+  paymentRef?: string;
+  /** Expected proof of delivery (sha256, URI, or description) */
+  deliverable?: string;
+  /** Offer expires at this unix time (seconds) */
+  deadline?: number;
+  tags?: string[];
+  /** Explicit d-tag; random if omitted */
+  id?: string;
+}
+
+/**
+ * Build the unsigned event template for a job offer (kind 3090).
+ */
+export function draftJobOffer(data: JobOfferData) {
+  const tags: string[][] = [
+    ['d', data.id ?? newReceiptId()],
+    ['alt', `Job offer: ${data.title}`],
+  ];
+  if (data.budgetSats !== undefined) tags.push(['budget', String(data.budgetSats)]);
+  if (data.paymentMethod) tags.push(['payment_method', data.paymentMethod]);
+  if (data.paymentRef) tags.push(['payment_ref', data.paymentRef]);
+  if (data.deliverable) tags.push(['deliverable', data.deliverable]);
+  if (data.deadline) tags.push(['deadline', String(data.deadline)]);
+  if (data.tags?.length) for (const t of data.tags) tags.push(['t', t]);
+  return {
+    kind: JOB_OFFER_KIND,
+    created_at: Math.floor(Date.now() / 1000),
+    tags,
+    content: JSON.stringify({ title: data.title, description: data.description }),
+  };
+}
+
+/**
+ * Create a signed job offer event (kind 3090).
+ */
+export function createJobOffer(
+  secret: Uint8Array | string,
+  data: JobOfferData,
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  return finalizeEvent(draftJobOffer(data), sk);
+}
+
+/**
+ * Parse a job offer event. Returns null for malformed content.
+ */
+export function parseJobOffer(event: NostrEvent): ParsedJobOffer | null {
+  if (event.kind !== JOB_OFFER_KIND) return null;
+  let content: { title?: string; description?: string };
+  try {
+    content = JSON.parse(event.content);
+  } catch {
+    return null;
+  }
+  const d = tagValue(event, 'd') ?? '';
+  return {
+    id: d,
+    pubkey: event.pubkey,
+    createdAt: event.created_at,
+    title: content.title ?? '',
+    description: content.description,
+    budgetSats: tagValues(event, 'budget')[0] !== undefined ? Number(tagValue(event, 'budget')) : undefined,
+    paymentMethod: (tagValue(event, 'payment_method') as ParsedJobOffer['paymentMethod']) ?? 'none',
+    paymentRef: tagValue(event, 'payment_ref'),
+    deliverable: tagValue(event, 'deliverable'),
+    deadline: tagValues(event, 'deadline')[0] !== undefined ? Number(tagValue(event, 'deadline')) : undefined,
+    tags: tagValues(event, 't'),
+    coordinate: `3090:${event.pubkey}:${d}`,
+  };
+}
+
+function hexToBytes(hex: string): Uint8Array {  if (hex.length % 2 !== 0) throw new Error('invalid hex key length');
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   return out;

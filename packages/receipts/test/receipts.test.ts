@@ -2,6 +2,8 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
   createWorkReceipt,
+  createJobOffer,
+  parseJobOffer,
   countersignReceipt,
   generateSecretKey,
   getPublicKey,
@@ -83,6 +85,35 @@ test('hex string keys accepted', () => {
   const hex = Array.from(sk, (b) => b.toString(16).padStart(2, '0')).join('');
   const event = createWorkReceipt(hex, { title: 'hex key' });
   assert.equal(verifyWorkReceipt(event).valid, true);
+});
+
+test('job offer + fulfilled receipt round trip', () => {
+  const merchant = generateSecretKey();
+  const agent = generateSecretKey();
+  const offer = createJobOffer(merchant, {
+    title: 'Translate README to French',
+    budgetSats: 5_000,
+    paymentMethod: 'bolt11',
+    paymentRef: 'lnurl:agent@zap.com',
+    deliverable: 'French README as text, sha256 attached',
+    deadline: Math.floor(Date.now() / 1000) + 86_400,
+  });
+  const parsed = parseJobOffer(offer);
+  assert.equal(parsed?.title, 'Translate README to French');
+  assert.equal(parsed?.budgetSats, 5_000);
+  assert.ok(parsed?.coordinate.startsWith('3090:'));
+
+  const receipt = createWorkReceipt(agent, {
+    title: 'Translated README to French',
+    amountSats: 5_000,
+    paymentMethod: 'bolt11',
+    paymentRef: 'lnbc...paid',
+    job: parsed!.coordinate,
+    agent: true,
+    client: getPublicKey(merchant),
+  });
+  assert.equal(parseWorkReceipt(receipt)?.job, parsed!.coordinate);
+  assert.equal(verifyWorkReceipt(receipt).valid, true);
 });
 
 test('default relays are wss endpoints', () => {

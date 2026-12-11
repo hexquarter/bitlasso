@@ -10,9 +10,11 @@ countersign (kind 3079) to confirm delivery. Anyone can verify a receipt with
 pure cryptography — no server, no database, no custody. Receipts live on public
 Nostr relays.
 
-Receipts work for human freelancers and autonomous AI agents alike. For
-agents, BitLasso ships as an MCP server so any MCP client can issue, fetch and
-verify receipts natively.
+Receipts work for human freelancers and autonomous AI agents alike. Issuance
+is automated by default: a settled checkout auto-issues a receipt, and agents
+close the loop themselves with one MCP call (`record_paid_work`). Merchants can
+also publish bitcoin-budgeted job offers (kind 3090) that agents discover via
+the MCP server and fulfill — payment destination included in the offer.
 
 ## Core principles
 
@@ -30,11 +32,14 @@ verify receipts natively.
     `issuer`, `agent`, `client`, `t` (topics), `fingerprint`
 - kind `3079` (addressable, same `d`): client countersignature
   - tags: `a` (`3078:<issuer-pubkey>:<d>`), `e` (receipt event id), `p` (issuer), `rating`
+- kind `3090` (addressable, `d` = job id): job offer for agents
+  - tags: `budget` (sats), `payment_method`, `payment_ref` (bolt11/lightning address), `deliverable`, `deadline`, `t`
+  - receipts fulfilling a job carry a `job` tag with the offer coordinate (`3090:<pubkey>:<d>`)
 
 ## Packages
 
 - `@bitlasso/receipts` — TypeScript library: create, sign, publish, fetch and verify receipts
-- `@bitlasso/mcp` — MCP server (`bitlasso-mcp`); set `BITLASSO_NSEC` to issue, verification-only without it
+- `@bitlasso/mcp` — MCP server (`bitlasso-mcp`): `record_paid_work` (atomic work+payment→receipt), `publish_job_offer`, `list_open_jobs`, `fetch_work_receipts`, `verify_work_receipt`. Set `BITLASSO_NSEC` to issue, verification-only without it
 - `@bitlasso/sdk` — wallet + API client for the optional hosted checkout
 - `packages/ui` — the BitLasso app: receipts studio, wallet, hosted checkout
 - `packages/server` — optional backend for the hosted checkout (non-custodial; settlement watching, notifications)

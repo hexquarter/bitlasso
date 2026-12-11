@@ -1,7 +1,7 @@
 import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools';
-import type { ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
-import { DEFAULT_RELAYS, createWorkReceipt, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
-import { WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
+import type { ParsedJobOffer, ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
+import { DEFAULT_RELAYS, createWorkReceipt, parseJobOffer, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
+import { JOB_OFFER_KIND, WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
 
 /** A receipt enriched with its verification status and optional countersignature. */
 export interface VerifiedReceipt {
@@ -104,6 +104,34 @@ export async function issueWorkReceipt(
   const event = createWorkReceipt(secret, data);
   const publishedTo = await publishEvent(event, options.relays);
   return { event, publishedTo };
+}
+
+/**
+ * Fetch open job offers (kind 3090) from relays. Expired offers are filtered
+ * out unless `includeExpired` is set.
+ */
+export async function fetchJobOffers(options: {
+  /** Filter by specific authors (pubkey hex); omit for all */
+  authors?: string[];
+  relays?: string[];
+  includeExpired?: boolean;
+  limit?: number;
+  timeoutMs?: number;
+}): Promise<Array<{ event: NostrEvent; parsed: ParsedJobOffer }>> {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const events = await pool.querySync(
+    relays,
+    { kinds: [JOB_OFFER_KIND], ...(options.authors ? { authors: options.authors } : {}), limit: options.limit ?? 100 },
+    { maxWait: options.timeoutMs ?? 4000 } as never,
+  );
+  try { pool.close(relays); } catch { /* noop */ }
+  const now = Math.floor(Date.now() / 1000);
+  return [...events]
+    .sort((a, b) => b.created_at - a.created_at)
+    .map((event) => ({ event, parsed: parseJobOffer(event) }))
+    .filter((x): x is { event: NostrEvent; parsed: ParsedJobOffer } => x.parsed !== null)
+    .filter((x) => options.includeExpired || !x.parsed.deadline || x.parsed.deadline > now);
 }
 
 /**

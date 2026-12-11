@@ -33,8 +33,11 @@ npm install -g @bitlasso/mcp
 BITLASSO_NSEC=nsec1... bitlasso-mcp
 ```
 
-Add to your MCP client config; the agent gets tools: `issue_work_receipt`,
-`fetch_work_receipts`, `verify_work_receipt`, `identity`.
+Add to your MCP client config. The agent gets the full loop:
+
+- `record_paid_work` — the atomic close: work delivered + payment proof → receipt issued and published in one call
+- `publish_job_offer` / `list_open_jobs` — bitcoin-budgeted job offers (kind 3090) agents can discover and fulfill
+- `fetch_work_receipts` / `verify_work_receipt` / `identity` — reputation and verification
 
 ### Use it from code
 

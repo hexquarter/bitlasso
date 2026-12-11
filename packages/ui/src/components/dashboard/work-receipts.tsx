@@ -123,7 +123,7 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
           </div>
         </CardTitle>
         <CardDescription>
-          Signed Nostr events proving delivered work — issued from your wallet's Nostr identity, stored on public relays. No backend.
+          Issued automatically when a checkout settles, or by your agents over MCP. Manual issue below is optional.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -170,11 +170,14 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
                 Work performed by an AI agent
               </Label>
             </div>
-            <Button onClick={handleIssue} disabled={issuing} className="gap-2">
+            <Button onClick={handleIssue} disabled={issuing} className="gap-2" variant="outline">
               {issuing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
-              Issue receipt
+              Manual issue (optional)
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">
+            <span className="text-primary font-medium">Automated:</span> receipts are issued automatically when a payment request settles, and agents issue their own via <code className="font-mono text-[11px]">bitlasso-mcp</code> — <code className="font-mono text-[11px]">record_paid_work</code> closes the loop in one call.
+          </p>
         </div>
 
         {/* History */}

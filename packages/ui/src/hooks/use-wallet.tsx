@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import posthog from 'posthog-js';
 import type { Seed } from '@breeztech/breez-sdk-spark/web';
 import { getWallet, isPasskeyMode } from '@/lib/passkey';
-import { RelayConfig, type Wallet, initializeWallet } from '@bitlasso/sdk';
+import { RelayConfig, type Wallet, initializeWallet, SDKError } from '@bitlasso/sdk';
 
 export interface WalletContextType {
     storeWallet: (mnemonic: string) => Promise<Wallet>;
@@ -38,11 +38,30 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         if (typeof seed == 'string') {
             seed = { type: 'mnemonic', mnemonic: seed}
         }
-        const wallet = await initializeWallet({
-            seed,
-            breezApiKey: import.meta.env.VITE_BREEZ_API_KEY || '',
-            relayConfig: new RelayConfig({ dev: import.meta.env.DEV })
-        });
+        const breezApiKey = import.meta.env.VITE_BREEZ_API_KEY || '';
+        if (!breezApiKey) {
+            throw new SDKError(
+                'Missing Breez API key. Add VITE_BREEZ_API_KEY to packages/ui/.env (get a free key at https://dashboard.breez.technology).',
+                'MISSING_BREEZ_API_KEY'
+            );
+        }
+        let wallet: Wallet;
+        try {
+            wallet = await initializeWallet({
+                seed,
+                breezApiKey,
+                relayConfig: new RelayConfig({ dev: import.meta.env.DEV })
+            });
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            if (message.includes('Invalid certificate for Breez API key') || message.includes('Incomplete')) {
+                throw new SDKError(
+                    'The Breez API key is missing or invalid — check VITE_BREEZ_API_KEY in packages/ui/.env (free key at https://dashboard.breez.technology).',
+                    'INVALID_BREEZ_API_KEY'
+                );
+            }
+            throw err;
+        }
         walletRef.current = wallet
         setWallet(wallet);
         return wallet
@@ -105,12 +124,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const storeWallet = useCallback(async (mnemonic: string) => {
-        localStorage.setItem('BITLASSO_MNEMONIC', mnemonic)
-        walletRef.current = null
-        const wallet = await loadWallet()
-        if (!wallet) throw new Error("Failed to load wallet after storing mnemonic")
-        setWalletExists(true)
-        return wallet
+        try {
+            localStorage.setItem('BITLASSO_MNEMONIC', mnemonic)
+            walletRef.current = null
+            const wallet = await loadWallet()
+            if (!wallet) throw new Error("Failed to load wallet after storing mnemonic")
+            setWalletExists(true)
+            return wallet
+        } catch (err) {
+            // Don't leave a broken mnemonic behind: allow the user to retry cleanly
+            localStorage.removeItem('BITLASSO_MNEMONIC')
+            walletRef.current = null
+            setWalletExists(false)
+            throw err
+        }
     }, [loadWallet])
 
     return (

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { PassphraseForm } from "@/components/dashboard/passphrase-form";
 import { CreateWalletForm } from "@/components/dashboard/create-wallet-form";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
+import { SDKError } from "@bitlasso/sdk";
 import { useWallet } from "@/hooks/use-wallet";
 import { usePostHog } from "@posthog/react";
 
@@ -27,30 +29,46 @@ export const LoginPage = () => {
     const posthog = usePostHog()
     const [showPasskey, setShowPasskey] = useState(false)
 
+    const friendlyAuthError = (e: unknown) => {
+        if (e instanceof SDKError) return e.message;
+        return e instanceof Error ? e.message : 'Wallet connection failed. Please try again.';
+    };
+
     const handlePassphraseSubmit = async (mnemonic: string) => {
         setLoading(true)
         console.log('authenticating user...')
         localStorage.setItem('BITLASSO_SECURED_MNEMONIC', 'true')
 
-        const wallet = await storeWallet(mnemonic)
-        const sparkAddress = await wallet.getSparkAddress()
-        posthog?.identify(sparkAddress)
-        void (() => posthog?.capture('wallet_connected'))()
+        try {
+            const wallet = await storeWallet(mnemonic)
+            const sparkAddress = await wallet.getSparkAddress()
+            posthog?.identify(sparkAddress)
+            void (() => posthog?.capture('wallet_connected'))()
 
-        setLoading(false)
-        navigate('/app/dashboard', { replace: true })
+            navigate('/app/dashboard', { replace: true })
+        } catch (e) {
+            console.error('Wallet connection failed:', e)
+            toast.error('Could not connect wallet', { description: friendlyAuthError(e) })
+        } finally {
+            setLoading(false)
+        }
     }
 
     const handleCreateWalletSubmit = async (mnemonic: string) => {
         setLoading(true)
+        try {
+            const wallet = await storeWallet(mnemonic)
+            const sparkAddress = await wallet.getSparkAddress()
+            posthog?.identify(sparkAddress)
+            posthog?.capture('wallet_created')
 
-        const wallet = await storeWallet(mnemonic)
-        const sparkAddress = await wallet.getSparkAddress()
-        posthog?.identify(sparkAddress)
-        posthog?.capture('wallet_created')
-
-        setLoading(false)
-        navigate('/app/dashboard', { replace: true })
+            navigate('/app/dashboard', { replace: true })
+        } catch (e) {
+            console.error('Wallet creation failed:', e)
+            toast.error('Could not create wallet', { description: friendlyAuthError(e) })
+        } finally {
+            setLoading(false)
+        }
     }
 
     const handlePasskeyConnect = async (seed: Seed) => {

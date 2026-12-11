@@ -9,10 +9,10 @@
   "scripts": {
     "dev": "npm run dev --workspace=packages/ui",
     "dev:server": "PORT=4000 npm run dev --workspace=packages/server",
-    "build": "npm run build --workspace=packages/sdk && npm run build --workspace=packages/ui",
+    "build": "npm run build --workspace=packages/sdk && npm run build --workspace=packages/receipts && npm run build --workspace=packages/ui",
     "build:sdk": "npm run build --workspace=packages/sdk",
     "build:receipts": "npm run build --workspace=packages/receipts",
-    "build:mcp": "npm run build --workspace=packages/mcp",
+    "build:mcp": "npm run build --workspace=packages/receipts && npm run build --workspace=packages/mcp",
     "build:ui": "npm run build --workspace=packages/ui",
     "test:receipts": "npm run test --workspace=packages/receipts",
     "lint": "npm run lint --workspace=packages/ui",

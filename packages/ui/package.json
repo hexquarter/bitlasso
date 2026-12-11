@@ -12,7 +12,7 @@
   "dependencies": {
     "@bitcoinerlab/secp256k1": "^1.2.0",
     "@bitlasso/sdk": "*",
-    "@bitlasso/receipts": "^0.1.0",
+    "@bitlasso/receipts": "*",
     "@breeztech/breez-sdk-spark": "^0.13.1",
     "@buildonspark/issuer-sdk": "^0.1.17",
     "@buildonspark/spark-sdk": "^0.7.15",

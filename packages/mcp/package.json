@@ -1,7 +1,7 @@
 {
   "name": "@bitlasso/mcp",
   "version": "0.1.0",
-  "description": "MCP server for BitLasso verifiable work receipts — let AI agents issue and verify proof-of-work credentials on Nostr",
+  "description": "MCP server for BitLasso verifiable work receipts \u2014 let AI agents issue and verify proof-of-work credentials on Nostr",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -25,7 +25,7 @@
   "author": "HexQuarter",
   "license": "MIT",
   "dependencies": {
-    "@bitlasso/receipts": "^0.1.0",
+    "@bitlasso/receipts": "*",
     "@modelcontextprotocol/sdk": "^1.12.0",
     "nostr-tools": "^2.23.3",
     "zod": "^4.3.6"

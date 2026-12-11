@@ -3,12 +3,11 @@ import z from "zod"
 import { randomBytes } from 'crypto';
 
 import { asyncHandler } from '../utils'
-import { fetchUserSettings, fetchPaymentRequest, getKeyPair, publishBtcPrice, publishPaymentReq, publishEarnRequest } from '../nostr'
+import { fetchUserSettings, fetchPaymentRequest, getKeyPair, publishBtcPrice, publishPaymentReq } from '../nostr'
 import { createLightningInvoice } from '../spark'
 import { fetchPrice } from '../btc'
 import { db } from '../db'
 import { posthog } from '../posthog'
-import { IssuerSparkWallet } from '@buildonspark/issuer-sdk';
 import { sha256 } from '@nostr-relay/common';
 import { nip98 } from 'nostr-tools';
 
@@ -91,20 +90,12 @@ router.post('/payment-request', parsingPaymentRequestMiddleware, nip98MiddleWare
 
     // Programmatic invoice generation
     const { id: invoiceId, invoice: lightningInvoice } = await createLightningInvoice(userSettings.sparkIdentityKey, amountSats, `Bitlasso: payment request's invoice`)
-    const { wallet } = await IssuerSparkWallet.initialize({
-        options: {
-            network: 'MAINNET',
-        }
-    });
-    const redeemAddress = await wallet.getSparkAddress()
-    wallet.cleanup()
     const id = sha256(randomBytes(32))
 
     await publishPaymentReq(keypair, {
         id: id,
         amount: amount,
         lightningInvoice,
-        redeemAddress: redeemAddress,
         items: req.paymentRequest!.items,
         discountRate: req.paymentRequest!.discountRate || 0,
         invoiceId,
@@ -174,16 +165,3 @@ router.get('/payment-request/:id/price', asyncHandler(async (req, res): Promise<
     res.json({ btc, endtime: expiresAt, lightningInvoice: invoice })
 }))
 
-router.post('/payment-request/:id/earn/:address', asyncHandler(async (req, res): Promise<Response | void> => {
-    const payment = await fetchPaymentRequest(keypair, req.params.id as string)
-    if (!payment) {
-        return res.status(404).json({ error: 'PAYMENT_NOT_FOUND' });
-    }
-
-    if (payment.settleTx && payment.settleTx != '') {
-        return res.status(400).json({ message: "PAYMENT_ALREADY_SETTLED" })
-    }
-
-    await publishEarnRequest(keypair, req.params.id as string, req.params.address as string)
-    res.json({ status: 'OK' })
-}))

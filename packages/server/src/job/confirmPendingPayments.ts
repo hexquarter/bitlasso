@@ -1,6 +1,6 @@
 import { Database } from "better-sqlite3"
-import { fetchEarnRequest, fetchPaymentRequest, findNotificationSettings, findPaymentRecipientAuthor, FullPaymentRequest, KeyPair, publishPayment, publishPaymentReq, publishRedeem } from "../nostr"
-import { syncWallet, checkLightningInvoiceSettlementTransaction, getSparkTokenTransfer, createLightningInvoice, mintAndTransferToken, getTokenAddress } from "../spark"
+import { fetchPaymentRequest, findNotificationSettings, findPaymentRecipientAuthor, FullPaymentRequest, KeyPair, publishPayment } from "../nostr"
+import { syncWallet, checkLightningInvoiceSettlementTransaction } from "../spark"
 import { notifyByEmail } from "../notif/mail"
 import { notifByNpub } from "../notif/nostr"
 import { posthog } from "../posthog"
@@ -67,62 +67,6 @@ const confirmPendingPayments = async (db: Database, keypair: KeyPair) => {
                     paymentRequest.settlementMode = 'spark'
                     paymentRequest.settleTx = sparkIDTx
                     notifyComplete(paymentRequest, keypair)
-
-                    try {
-                        const earnRequest = await fetchEarnRequest(keypair, paymentRequest.id)
-                        if (earnRequest) {
-                            const fullAmount = paymentRequest.items?.reduce((acc, i) => acc + i.amount, 0) || 0
-                            if (fullAmount > 0) {
-                                await mintAndTransferToken(fullAmount, earnRequest.sparkAddress)
-                                posthog.capture({
-                                    distinctId: quote.request_id,
-                                    event: 'minting_credits',
-                                    properties: {
-                                        payment_request_id: paymentRequest.id,
-                                        amount: fullAmount,
-                                        tx_id: sparkIDTx
-                                    }
-                                })
-                            }
-                        }
-                    }
-                    catch(e) {
-                        console.log(`Cannot mint and send BITL to the earn requested address`, e)
-                    }
-                }
-            }
-
-            // Check redemption to apply discount
-            if (!paymentRequest.redeemTx) {
-                const maxRedeemable = paymentRequest.amount * (paymentRequest.discountRate / 100)
-                const maxRedeemableToken = Math.floor(Math.max(0, maxRedeemable))
-                const tokenAddress = await getTokenAddress()
-                const redeemProof = await getSparkTokenTransfer(paymentRequest.redeemAddress, tokenAddress, maxRedeemableToken)
-                if (redeemProof) {
-                    const remainingBtc = Math.round(((paymentRequest.amount - (redeemProof.amount)) / quote.usd_price) * 100000000) / 100000000
-                    const { invoice, id } = await createLightningInvoice(paymentRequest.sparkIdentityKey, Math.floor(remainingBtc * 100000000))
-
-                    const paymentReq = {
-                        ...paymentRequest,
-                        amount: paymentRequest.amount - redeemProof.amount,
-                        invoiceId: id,
-                        lightningInvoice: invoice,
-                    }
-
-                    await publishPaymentReq(keypair, paymentReq)
-                    await publishRedeem(keypair, quote.request_id, redeemProof.amount, redeemProof.transactionId)
-
-                    db.prepare('UPDATE quotes SET btc = ? WHERE request_id = ?').run(remainingBtc, quote.request_id)
-                    posthog.capture({
-                        distinctId: quote.request_id,
-                        event: 'token_redemption_applied',
-                        properties: {
-                            payment_request_id: quote.request_id,
-                            redeemed_tokens: redeemProof.amount,
-                            redeem_tx_id: redeemProof.transactionId,
-                            remaining_btc: remainingBtc,
-                        }
-                    })
                 }
             }
         }

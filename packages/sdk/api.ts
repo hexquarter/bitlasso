@@ -8,7 +8,6 @@ import type {
   Settings,
   Status,
   PaymentPrice,
-  PurchaseCreditsResponse,
   PublishPaymentRequestResponse,
   PaymentRequestPayload
 } from './types.js';
@@ -124,105 +123,6 @@ export class Client {
     }
   }
 
-  /**
-   * Purchases credits using a bundle
-   * @param bundleId - Bundle ID to purchase
-   * @param receiverAddress - Spark address to receive credits
-   * @param wallet - Wallet instance for payment (if needed for L402 auth)
-   * @returns Purchase response
-   * @throws {SDKError} If the purchase fails
-   */
-  async purchaseCredits(
-    wallet: Wallet,
-    bundleId: string,
-  ): Promise<PurchaseCreditsResponse> {
-    try {
-      const receiverAddress = await wallet.getSparkAddress()
-      let response = await fetch(this.getApiUrl('/payment-request/purchase'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          bundle: bundleId,
-          receiverAddress
-        })
-      });
-
-      if (response.status === 402 && wallet) {
-        const authHeader = response.headers.get('WWW-Authenticate');
-        if (authHeader) {
-          const macaroonMatch = authHeader.match(/macaroon="([^"]+)"/);
-          const invoiceMatch = authHeader.match(/invoice="([^"]+)"/);
-          if (macaroonMatch && invoiceMatch) {
-            const macaroon = macaroonMatch[1];
-            const invoice = invoiceMatch[1];
-
-            // Pay the invoice using the wallet
-            const sendPromise = new Promise<BreezPayment>(async (resolve, reject) => {
-              const cleanup = () => {
-                wallet.off('paymentSent', onPaymentSent)
-                wallet.off('paymentFailed', onPaymentFailed)
-              }
-
-              const onPaymentSent = (payment: BreezPayment) => {
-                cleanup()
-                resolve(payment)
-              }
-              const onPaymentFailed = (error: any) => {
-                cleanup()
-                reject(error)
-              }
-
-              wallet.on('paymentSent', onPaymentSent)
-              wallet.on('paymentFailed', onPaymentFailed)
-
-              await wallet.sendLightningPayment(invoice).catch((e) => {
-                cleanup()
-                reject(e)
-              })
-            })
-
-            const payment = await sendPromise
-
-            if (payment && payment.details?.type === 'lightning') {
-              const preimage = payment.details.htlcDetails.preimage;
-              if (preimage) {
-                // Retry with Authorization header
-                response = await fetch(this.getApiUrl('/payment-request/purchase'), {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `L402 ${macaroon}:${preimage}`
-                  },
-                  body: JSON.stringify({
-                    bundle: bundleId,
-                    receiverAddress
-                  })
-                });
-              }
-            }
-          }
-        }
-      }
-
-      if (!response.ok) {
-        throw new SDKError(
-          `Failed to purchase credits: ${response.statusText}`,
-          'PURCHASE_CREDITS_FAILED',
-          response.status
-        );
-      }
-
-      return await response.json();
-    } catch (error) {
-      if (error instanceof SDKError) throw error;
-      throw new SDKError(
-        `Network error while purchasing credits: ${error instanceof Error ? error.message : String(error)}`,
-        'NETWORK_ERROR'
-      );
-    }
-  }
 
   /**
    * Publishes a new payment request

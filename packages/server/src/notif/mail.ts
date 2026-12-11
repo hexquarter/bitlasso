@@ -258,7 +258,7 @@ export const notifyByEmail = async (paymentRequest: FullPaymentRequest, recipien
               <div class="details-grid">
                 <div class="detail-item">
                   <span class="detail-key">Amount (USD)</span>
-                  <span class="detail-value primary" style='font-size: 1em'><strong>${paymentRequest.amount + (paymentRequest.redeemAmount || 0)}</strong></span>
+                  <span class="detail-value primary" style='font-size: 1em'><strong>${paymentRequest.amount}</strong></span>
                 </div>
                 <div class="detail-item">
                   <span class="detail-key">Items</span>

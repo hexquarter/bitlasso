@@ -88,10 +88,6 @@ const priceRes = await fetch(`${SERVER}/payment-request/${id}/price`);
 const price = await priceRes.json();
 console.log('GET /price =>', priceRes.status, JSON.stringify(price).slice(0, 300));
 
-// 5. earn intent: register a redeem address (use our own spark address)
-const earnRes = await fetch(`${SERVER}/payment-request/${id}/earn/${sparkAddress}`, { method: 'POST' });
-console.log('POST /earn =>', earnRes.status, JSON.stringify(await earnRes.json()));
-
 // 6. read the request back from the relay
 await new Promise(r => setTimeout(r, 1500));
 const events = await pool.querySync([RELAY], { kinds: [30078], '#d': [`bitlasso/req/${id}`], limit: 1 });

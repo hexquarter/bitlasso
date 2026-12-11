@@ -130,7 +130,7 @@ export const publishBtcPrice = async (nostrKeys: KeyPair, usdPrice: number, expi
     return signedEvent.id
 }
 
-export type FullPaymentRequest = PaymentRequest & RedeemRequest & SettlementRequest
+export type FullPaymentRequest = PaymentRequest & SettlementRequest
 
 type Item = {
     title: string,
@@ -144,7 +144,7 @@ export type PaymentRequest = {
     items?: Item[]
     lightningInvoice: string,
     discountRate: number,
-    redeemAddress: string,
+    redeemAddress?: string,
     createdAt: Date
     invoiceId: string,
     pubkey: string
@@ -156,11 +156,6 @@ export type PaymentRequest = {
 export type PaymentRequestBody = Omit<PaymentRequest, 'id' | 'createdAt'>
 
 export type PaymentRequestContent = Omit<PaymentRequest, 'createdAt'>
-
-export type RedeemRequest = {
-    redeemAmount: number,
-    redeemTx: string,
-}
 
 export type SettlementRequest = {
     settlementMode: "spark" | "btc" | "lightning",
@@ -190,12 +185,6 @@ export const fetchPaymentRequest = async (nostrKeys: KeyPair, id: string): Promi
         const { settlementMode, settleTx } = paymentDetails
         paymentRequest.settleTx = settleTx
         paymentRequest.settlementMode = settlementMode
-    }
-
-    const redeemDetails = await fetchRedeem(nostrKeys, id)
-    if (redeemDetails) {
-        paymentRequest.redeemAmount = redeemDetails.redeemAmount
-        paymentRequest.redeemTx = redeemDetails.redeemTx
     }
 
     return paymentRequest
@@ -240,41 +229,6 @@ export const fetchPayment = async (nostrKeys: KeyPair, requestId: string): Promi
         settleTx: transaction,
         refPriceId: getTagByMarker(events[0].tags, 'e', 'price-ref')
     }
-}
-
-export const fetchRedeem = async (nostrKeys: KeyPair, requestId: string): Promise<RedeemRequest | undefined> => {
-    const events = await fetchAndSync({
-        kinds: [30078],
-        authors: [nostrKeys.publicKey],
-        "#d": [`bitlasso/redeem/${requestId}`]
-    });
-    if (events.length == 0) {
-        return undefined
-    }
-
-    const { redeemAmount, redeemTransaction } = JSON.parse(events[0].content)
-    return { redeemAmount, redeemTx: redeemTransaction }
-}
-
-export const publishRedeem = async (nostrKeys: KeyPair, requestId: string, amount: number, tx: string) => {
-    const event = {
-        kind: 30078,
-        content: JSON.stringify({ redeemAmount: amount, redeemTransaction: tx }),
-        pubkey: nostrKeys.publicKey,
-        created_at: Math.floor(Date.now() / 1000),
-        tags: [
-            ['d', `bitlasso/redeem/${requestId}`],
-            ['e', requestId, '', 'payment-request']
-        ]
-    }
-
-    const signedEvent = finalizeEvent(event, nostrKeys.privateKey)
-    try {
-        await Promise.any(pool.publish(RELAYS, signedEvent))
-    } catch (err) {
-        console.error(`Failed to publish redeem for request ${requestId} to any relay:`, err)
-    }
-    return signedEvent.id
 }
 
 export const findPaymentRecipientAuthor = async (id: string) => {
@@ -408,39 +362,5 @@ export const fetchUserSettings = async (pubkey: string): Promise<UserSettings | 
     catch (e) {
         console.error(e)
         return undefined
-    }
-}
-
-export const fetchEarnRequest = async (nostrKeys: KeyPair, requestId: string): Promise<{ sparkAddress: string } | undefined> => {
-    const events = await fetchAndSync({
-        kinds: [30078],
-        authors: [nostrKeys.publicKey],
-        "#d": [`bitlasso/earn/${requestId}`]
-    });
-    if (events.length == 0) {
-        return undefined
-    }
-
-    return JSON.parse(events[0].content) as { sparkAddress: string }
-}
-
-export const publishEarnRequest = async (nostrKeys: KeyPair, requestId: string, sparkAddress: string): Promise<void> => {
-    const event = {
-        kind: 30078,
-        content: JSON.stringify({
-            sparkAddress
-        }),
-        pubkey: nostrKeys.publicKey,
-        created_at: Math.floor(Date.now() / 1000),
-        tags: [
-            ['d', `bitlasso/earn/${requestId}`],
-        ]
-    }
-
-    const signedEvent = finalizeEvent(event, nostrKeys.privateKey)
-    try {
-        await Promise.any(pool.publish(RELAYS, signedEvent))
-    } catch (err) {
-        console.error(`Failed to publish payment request  to any relay:`, err)
     }
 }

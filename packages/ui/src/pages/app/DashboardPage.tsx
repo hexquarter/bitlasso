@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { RevenueChart } from "@/components/dashboard/revenue-chart"
 
-import { Client, type Wallet, type BreezPayment, type SparkPayment, type TokenBalanceMap, fetchSettings, fetchPaymentsRequest, subscribePayment, subscribeRedeem, type OrgSettings, RelayConfig } from "@bitlasso/sdk"
+import { Client, type Wallet, type BreezPayment, type SparkPayment, fetchSettings, fetchPaymentsRequest, subscribePayment, subscribeRedeem, type OrgSettings, RelayConfig } from "@bitlasso/sdk"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useNavigate } from "react-router"
 import { IconMessageDollar } from "@tabler/icons-react"
@@ -32,7 +32,6 @@ export const DashboardPage = () => {
     const hasSecuredMnemonic = localStorage.getItem('BITLASSO_SECURED_MNEMONIC') || 'false'
 
     const [satsBalance, setSatsBalance] = useState(0n)
-    const [tokenBalances, setTokenBalances] = useState<TokenBalanceMap | undefined>(undefined)
     const [addresses, setAddresses] = useState<{ btc: string, ln: string, spark: string } | null>(null)
     const [price, setPrice] = useState(0)
     const [paymentRequests, setPaymentRequests] = useState<PaymentRequestItem[]>([])
@@ -146,7 +145,6 @@ export const DashboardPage = () => {
     const updateBalance = async (wallet: Wallet) => {
         const balance = await wallet.getBalance()
         setSatsBalance(balance.balance)
-        setTokenBalances(balance.tokenBalances)
     }
 
     const fetchData = async (wallet: Wallet) => {
@@ -254,22 +252,6 @@ export const DashboardPage = () => {
         if (!wallet) return
         await send(wallet, asset, amount, recipient, method)
     }
-
-    const tokensData: { id: string, name: string, symbol: string, amount: number }[] = useMemo(() => {
-        const tokensData: any[] = []
-        if (tokenBalances) {
-            for (let [_, val] of tokenBalances) {
-                tokensData.push({
-                    id: val.tokenMetadata.identifier,
-                    name: val.tokenMetadata.name,
-                    symbol: val.tokenMetadata.symbol,
-                    amount: Number(val.balance) / (10 ** val.tokenMetadata.decimals)
-                })
-            }
-        }
-        return tokensData
-
-    }, [tokenBalances])
 
     const revenuePayments = useMemo(() => {
         return paymentRequests
@@ -390,8 +372,7 @@ export const DashboardPage = () => {
                                 isSyncing={isSyncing}
                                 addresses={addresses}
                                 satsBalance={Number(satsBalance)}
-                                tokens={tokensData}
-                                price={price}
+                                                                price={price}
                                 currency={currency}
                                 onSend={handleSend}
                                 payments={walletHistory}

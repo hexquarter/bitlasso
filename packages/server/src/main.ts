@@ -5,7 +5,7 @@ import cors from 'cors'
 
 import { db } from "./db"
 
-import { getSparkAddress, getTokenAddress, init, shutdown as shutdownSpark } from "./spark"
+import { getSparkAddress, init, shutdown as shutdownSpark } from "./spark"
 import { getKeyPair } from "./nostr";
 import { asyncHandler } from "./utils";
 import { initNostrRelay } from "./nostr/relay";
@@ -82,9 +82,7 @@ const server = app.listen(PORT, async () => {
 
 app.get('/settings', async (_req, res) => {
   const sparkAddress = await getSparkAddress()
-  const tokenAddress = await getTokenAddress()
   res.json({
-    tokenAddress,
     address: sparkAddress,
     npub: process.env['NPUB'],
     publicKey: keypair.publicKey

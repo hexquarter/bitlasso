@@ -1,136 +1,11 @@
 import { IssuerSparkWallet } from "@buildonspark/issuer-sdk";
-import { Bech32mTokenIdentifier } from "@buildonspark/spark-sdk";
 
 let __wallet: IssuerSparkWallet | undefined
 let __walletPromise: Promise<IssuerSparkWallet> | undefined
-let __tokenAddress: string | undefined
 let __sparkAddress: string | undefined
 
-type TxResult = {
-    id: string,
-    type: "spark_transfer" | "token_burn" | "token_transfer" | "token_multi_transfer",
-    status: "sent" | "confirmed",
-    createdAt: string,
-    updatedAt: string,
-    expiredTime: string,
-    from: {
-        identifier: string,
-        pubkey: string
-    } | null,
-    to: {
-        identifier: string,
-        pubkey: string
-    } | null,
-    amount: number,
-    valueUsd: number,
-    tokenMetadata?: {
-        tokenIdentifier: string,
-        tokenAddress: string,
-        decimals: number,
-        name: string,
-        ticker: string,
-        issuerPublicKey: string,
-        maxSupply: number,
-        isFreezable: boolean,
-    },
-    multiIoDetails?: {
-        totalInputAmount: number,
-        totalOutputAmount: number,
-        inputs: {
-            address: string,
-            pubkey: string,
-            amount: number
-        }[]
-        outputs: {
-            address: string,
-            pubkey: string,
-            amount: number
-        }[]
-    },
-}
 
-export const checkTransaction = async (txId: string, retries = 0): Promise<TxResult> => {
-    const response = await fetch(`https://api.sparkscan.io/v1/tx/${txId}`)
-    if (!response.ok) {
-        if (response.status == 404) {
-            if (retries == 10) {
-                throw new Error('TX NOT FOUND')
-            }
-            await new Promise((r) => setTimeout(r, 1000))
-            return await checkTransaction(txId, retries + 1)
-        }
-        else {
-            const { message } = await response.json()
-            throw new Error(message)
-        }
-    }
 
-    const result = await response.json()
-    const { status } = result
-    if (status != 'confirmed') {
-        if (retries == 10) {
-            return result
-        }
-        await new Promise((r) => setTimeout(r, 1000))
-        return await checkTransaction(txId, retries + 1)
-    }
-
-    return result
-}
-
-export const getSparkAddressTransaction = async (expectedAmount: number, address: string): Promise<TxResult | undefined> => {
-    const res = await fetch(`https://api.sparkscan.io/v1/address/${address}/transactions`)
-    if (!res.ok) {
-        return undefined
-    }
-    const { data } = await res.json()
-    if (data.length > 0) {
-        const tx = data[0] as TxResult
-        if ((tx.amount / 100_000_000) >= expectedAmount) {
-            return tx
-        }
-    }
-    return undefined
-}
-
-export const getSparkTokenTransfer = async (address: string, tokenId: string, maxReedamableTokens: number): Promise<{ transactionId: string, amount: number } | undefined> => {
-    const res = await fetch(`https://api.sparkscan.io/v1/address/${address}/transactions`)
-    if (!res.ok) {
-        return undefined
-    }
-
-    const { data } = await res.json()
-    if (data.length == 0) {
-        return undefined
-    }
-
-    return (data as []).map((txData: any) => {
-        if (txData.type == 'token_transfer' && txData.direction == 'incoming' && txData.tokenMetadata.tokenAddress == tokenId) {
-            const transferedTokens = txData.tokenAmount / (10 ** txData.tokenMetadata.decimals)
-            if (transferedTokens <= maxReedamableTokens) {
-                return { transactionId: txData.id, amount: transferedTokens, date: new Date(txData.createdAt) }
-            }
-        }
-
-        if (txData.type == 'token_multi_transfer' && txData.direction == 'transfer' && txData.tokenMetadata.tokenAddress == tokenId) {
-            const { outputs } = txData.multiIoDetails
-
-            const paymentRequestTokenOutput = (outputs as { address: string, amount: string, pubkey: string }[]).find(o => o.address == address)
-            if (!paymentRequestTokenOutput) {
-                return undefined
-            }
-            const transferedTokens = Number(paymentRequestTokenOutput.amount) / (10 ** txData.tokenMetadata.decimals)
-            if (transferedTokens <= maxReedamableTokens) {
-                return { transactionId: txData.id, amount: transferedTokens, date: new Date(txData.createdAt) }
-            }
-        }
-
-        return undefined
-    })
-        .filter(x => x !== undefined)
-        .sort((a, b) => b!.date.getTime() - a!.date.getTime())
-        .at(0)
-}
 
 
 const getFreshWallet = async () => {
@@ -216,20 +91,6 @@ const withWallet = async <T>(fn: (wallet: IssuerSparkWallet) => Promise<T>): Pro
     }
 }
 
-export const getTokenAddress = () => {
-    return withWallet(async (wallet) => {
-        if (__tokenAddress) return __tokenAddress
-
-        const tokenIdentifiers = await wallet.getIssuerTokenIdentifiers();
-        if (tokenIdentifiers.length == 0) {
-            const tokenId = await createToken()
-            return tokenId
-        }
-        const tokenId = tokenIdentifiers[0]
-        __tokenAddress = tokenId
-        return tokenId
-    })
-}
 
 export const getSparkAddress = async () => {
     return withWallet(async (wallet) => {
@@ -267,28 +128,7 @@ export const syncWallet = async () => {
     })
 }
 
-export const createToken = async () => {
-    return withWallet(async (wallet) => {
-        const { tokenIdentifier } = await wallet.createToken({
-            tokenName: "Bitlasso",
-            tokenTicker: "BITL",
-            decimals: 1, // Cannot have fraction of token
-            isFreezable: false,
-            returnIdentifierForCreate: true,
-        });
 
-        return tokenIdentifier
-    })
-}
-
-export const mintAndTransferToken = async (tokenAmount: number, receiverAddress: string) => {
-    return withWallet(async (wallet) => {
-        // Decimals of the token is 1, so we multiply the amount by 10
-        const tokenIdentifier = await getTokenAddress() as Bech32mTokenIdentifier
-        await wallet.mintTokens({ tokenIdentifier, tokenAmount: BigInt(tokenAmount * 10) })
-        return await wallet.transferTokens({ tokenIdentifier, tokenAmount: BigInt(tokenAmount * 10), receiverSparkAddress: receiverAddress })
-    })
-}
 
 export const createLightningInvoice = async (idPubKey: string, amountSats: number, description?: string) => {
     return withWallet(async (wallet) => {
@@ -312,31 +152,10 @@ export const createSparkInvoice = async (idPubKey: string, amountSats: number, d
     })
 }
 
-export const createInvoiceFee = async (amountSats: number, memo: string) => {
-    return withWallet(async (wallet) => {
-        const invoice = await wallet.createLightningInvoice({
-            amountSats,
-            memo,
-            includeSparkInvoice: true,
-        });
-
-        const tokenAddress = await getTokenAddress()
-        const amount = BigInt(1 * 10)
-
-        const tokenInvoice = await wallet.createTokensInvoice({ amount, tokenIdentifier: tokenAddress as Bech32mTokenIdentifier, memo })
-
-        return {
-            lightningInvoice: invoice.invoice,
-            tokenInvoice: tokenInvoice
-        }
-    })
-}
 
 export const init = async () => {
     const sparkAddress = await getSparkAddress()
-    const tokenAddress = await getTokenAddress()
     __sparkAddress = sparkAddress
-    __tokenAddress = tokenAddress
 
     // Attempt a single optimization run on startup, non-blocking
     optimizeWallet().catch(err => {

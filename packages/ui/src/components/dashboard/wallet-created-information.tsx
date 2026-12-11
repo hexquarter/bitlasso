@@ -15,7 +15,7 @@ export const WalletCreatedInformation: React.FC<Props> = ({ onSubmit, loading = 
                 <div className="flex flex-col gap-5 md:gap-5">
                     <p className="text-muted-foreground flex text-sm md:text-normal items-center gap-5">
                         <Coins className="h-6 w-6 text-primary text-left" />
-                        <span className="flex-1">Mint tokens, issue work receipts and manage loyalty.</span>
+                        <span className="flex-1">Issue work receipts, request payments and manage your bitcoin.</span>
                     </p>
                     <p className="text-muted-foreground flex text-sm md:text-normal items-center gap-5">
                         <Wallet className="w-6 h-6 text-primary text-left" />

@@ -16,17 +16,6 @@ export interface SDKConfig {
 }
 
 /**
- * Bundle information for purchasing credits
- */
-export interface Bundle {
-    id: string;
-    name: string;
-    pricePerEach: number;
-    quantity: number;
-    savings: number
-}
-
-/**
  * Payment item in a payment request
  */
 export interface PaymentItem {
@@ -48,7 +37,7 @@ export interface PaymentRequestPayload {
  */
 export interface Settings {
     tokenAddress: string;
-    bundles: Bundle[];
+    bundles: { id: string; name: string; pricePerEach: number }[];
     address: string;
     npub: string;
     publicKey: string;
@@ -68,13 +57,6 @@ export interface PaymentPrice {
     btc: number;
     endtime: number;
     lightningInvoice?: string;
-}
-
-/**
- * Purchase credits response
- */
-export interface PurchaseCreditsResponse {
-    transferId: string;
 }
 
 /**

@@ -25,7 +25,7 @@ export const DeveloperCtaSection = () => {
                         to="/app"
                         className="flex items-center gap-3 rounded-full bg-foreground px-8 py-4 text-[15px] font-medium text-background transition-all duration-300 hover:shadow-lg hover:shadow-foreground/10 "
                     >
-                        Create your checkout
+                        Start issuing receipts
                         <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                     </Link>
                 </div>

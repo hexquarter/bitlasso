@@ -4,9 +4,8 @@ import { useState } from "react"
 import { Menu, X } from "lucide-react"
 
 const links = [
-    { label: "Open Protocol", href: "/protocol" },
-    { label: "Use Cases", href: "/usecases" },
-    { label: "Developer", href: "/developers" },
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "Developers", href: "/developers" },
 ]
 
 import LogoPng from '../../../public/logo.svg'

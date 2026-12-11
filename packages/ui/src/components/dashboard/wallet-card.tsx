@@ -12,18 +12,10 @@ import { useMemo } from "react"
 import { Skeleton } from "../ui/skeleton"
 import { Spinner } from "../ui/spinner"
 
-type Token = {
-    id: string
-    name: string
-    symbol: string
-    amount: number
-}
-
 type Props = {
     isSyncing: boolean,
     addresses: Addresses
     satsBalance: number
-    tokens: Token[]
     price: number
     currency: string
     onSend: (method: 'spark' | 'lightning' | 'bitcoin', asset: Asset, amount: number, recipient: string) => Promise<void>
@@ -45,18 +37,8 @@ const chartConfig = {
     }
 } satisfies ChartConfig
 
-export const WalletCard: React.FC<Props> = ({ isSyncing, satsBalance, tokens, addresses, price, currency, onSend, payments, wallet, walletHistoryLoading }) => {
-    const assets: Asset[] = [
-       { ...BTCAsset, max: satsBalance },
-        ...tokens.map((t) => {
-            return {
-                name: t.name,
-                max: t.amount,
-                symbol: t.symbol,
-                identifier: t.id
-            } as Asset
-        })
-    ]
+export const WalletCard: React.FC<Props> = ({ isSyncing, satsBalance, addresses, price, currency, onSend, payments, wallet, walletHistoryLoading }) => {
+    const assets: Asset[] = [{ ...BTCAsset, max: satsBalance }]
 
     const currencyFormat = new Intl.NumberFormat(navigator.language || "en-US", { style: 'currency', currency: currency });
 

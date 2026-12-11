@@ -28,8 +28,8 @@ export const TermsPage = () => {
                         <article className="flex flex-col gap-2">
                             <h2 className="font-serif text-2xl">2. Description of service</h2>
                             <p className="text-muted-foreground">
-                                BitLasso provides a Bitcoin-native payment and loyalty infrastructure platform created and operated by HexQuarter for merchants ("Merchants") built on the Spark protocol.<br />
-                                The Service enables Merchants to create self-custodial Bitcoin payment requests, issue loyalty rewards, and manage customer interactions — all with full custody of funds at all times. <br />
+                                BitLasso provides a Bitcoin-native work receipt and payment platform created and operated by HexQuarter for merchants ("Merchants") built on the Spark protocol.<br />
+                                The Service enables Merchants to create self-custodial Bitcoin payment requests, issue verifiable work receipts, and manage customer interactions — all with full custody of funds at all times. <br />
                                 BitLasso does not hold, custody, or transmit Bitcoin on behalf of any user.
                             </p>
                         </article>

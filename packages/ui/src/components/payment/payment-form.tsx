@@ -1,14 +1,12 @@
-import { Client, fetchEarnRequest, parseLightningInvoiceAmount, RelayConfig, subscribePayment, type PaymentRequest } from "@bitlasso/sdk";
+import { Client, parseLightningInvoiceAmount, RelayConfig, subscribePayment, type PaymentRequest } from "@bitlasso/sdk";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
-import { LoyaltySection } from "./loyalty-section";
 import { Slider } from "../ui/slider";
 import { formatTime } from "@/lib/utils";
 import { CheckCircle, Copy } from "lucide-react";
 import { Spinner } from "../ui/spinner";
-import { getProviders } from "sats-connect";
 
 export type PaymentConfirmation = { transaction: string, settlementMode: string, btcAmount: number }
 
@@ -17,12 +15,7 @@ export const PaymentForm: React.FC<{ relayConfig: RelayConfig, paymentRequest: P
     const [btcAmount, setBtcAmount] = useState(0)
     const [lightningInvoice, setLightningInvoice] = useState<string>(paymentRequest.lightningInvoice)
 
-    const [redeemDetails, setRedeemDetails] = useState<{ redeemAmount: number, redeemTransaction: string } | undefined>(paymentRequest.redeemTx ? { redeemAmount: paymentRequest.redeemAmount as number, redeemTransaction: paymentRequest.redeemTx as string } : undefined)
-    const maxRedeemable = !redeemDetails ? paymentRequest.amount * (paymentRequest.discountRate / 100) : 0
-    const maxRedeemableToken = Math.floor(Math.max(0, maxRedeemable))
-    const [sparkAddress, setSparkAddress] = useState<undefined | string>(undefined)
     const [copied, setCopied] = useState(false);
-    const [availableWallet, setAvailableWallet] = useState<boolean>(false)
 
     const refreshBtc = async (paymentRequestId: string) => {
         const api = new Client({ dev: import.meta.env.DEV });
@@ -58,22 +51,7 @@ export const PaymentForm: React.FC<{ relayConfig: RelayConfig, paymentRequest: P
         setCopied(true)
     }
 
-    const handleSparkAddress = (value: string) => {
-        setSparkAddress(value)
-    }
-
     useEffect(() => {
-        const response = getProviders()
-        if (response.length > 0) {
-            setAvailableWallet(true)
-        }
-
-        fetchEarnRequest(relayConfig, paymentRequest.id).then((earnRequest) => {
-            if (earnRequest) {
-                setSparkAddress(earnRequest.sparkAddress)
-            }
-        })
-
         subscribePayment(relayConfig, paymentRequest.id, (transaction: string, settlementMode: string) => {
             handleConfirmation({ transaction, settlementMode, btcAmount })
         })
@@ -85,22 +63,6 @@ export const PaymentForm: React.FC<{ relayConfig: RelayConfig, paymentRequest: P
             refreshBtc(paymentRequest.id)
         }
     }, [paymentRequest, remainingRefreshTime])
-
-    useEffect(() => {
-        if (!sparkAddress || sparkAddress == '') return
-
-        setTimeout(async () => {
-            try {
-                const client = new Client({ dev: import.meta.env.DEV });
-                await client.publishEarnRequest(
-                    paymentRequest.id,
-                    sparkAddress
-                );
-            } catch (error) {
-                console.error("Failed to publish earn request:", error);
-            }
-        }, 500); // Adjust delay as needed
-    }, [sparkAddress])
 
     return (
         <div className="flex flex-col gap-10">
@@ -139,27 +101,15 @@ export const PaymentForm: React.FC<{ relayConfig: RelayConfig, paymentRequest: P
                 </div>
             </div>
 
-            {paymentRequest.discountRate > 0 &&
-                <div className="flex flex-col gap-2 bg-primary/5 rounded-lg border border-primary/30 p-5 text-xs">
-                    <p className="font-semibold text-primary">Earn BITL</p>
-                    <p className="text-muted-foreground">Every dollar you pay mints 1 BITL. <br />Spend it on discounts at any BitLasso merchant.</p>
-                    <input placeholder="Enter your Spark address to receive 1 BIT: spark1..." className="p-2 border rounded-sm bg-white" value={sparkAddress} onChange={(e) => handleSparkAddress(e.target.value)} />
-                    {<p className="text-xs text-muted-foreground">Don't have a Spark wallet, we recommand <a href="https://xverse.app" target="_blank" className="text-primary hover:underline">XVerse</a> wallet.</p>}
-                </div>
-            }
+            <p className="text-center text-xs text-muted-foreground">
+                After payment, the merchant can issue you a <span className="text-primary font-medium">work receipt</span> — signed proof of this transaction.
+            </p>
 
             <div className="flex gap-2 justify-center">
                 <Button onClick={() => window.open("lightning:" + lightningInvoice)}>
                     Pay with Lightning
                 </Button>
 
-                {maxRedeemableToken > 0 &&
-                    <LoyaltySection
-                        paymentRequest={paymentRequest}
-                        handleRedeem={((transaction, amount) => setRedeemDetails({ redeemAmount: amount, redeemTransaction: transaction }))}
-                        maxRedeemableToken={maxRedeemableToken}
-                        availableWallet={availableWallet} />
-                }
             </div>
         </div>
     )

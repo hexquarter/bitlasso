@@ -39,7 +39,7 @@ export function DeveloperHeroSection() {
                                 to="/app"
                                 className="flex items-center gap-3 rounded-full bg-foreground px-8 py-4 text-[15px] font-medium text-background transition-all duration-300 hover:shadow-lg hover:shadow-foreground/10 "
                             >
-                                Create your checkout
+                                Wire up your agent
                                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                             </Link>
                         </div>
@@ -47,10 +47,10 @@ export function DeveloperHeroSection() {
                         {/* Mini metrics */}
                         <div className="mt-14 flex flex-wrap gap-8">
                             {[
-                                "Instant settlement",
-                                "Agent-owned wallets",
-                                "Webhook automation",
-                                "Lightning-native",
+                                "Backendless",
+                                "MCP-native",
+                                "Client countersignatures",
+                                "Bitcoin-anchored",
                             ].map((item) => (
                                 <div
                                     key={item}

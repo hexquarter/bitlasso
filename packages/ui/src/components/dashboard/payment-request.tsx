@@ -16,8 +16,6 @@ import { useMemo, useState } from "react"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import type { OrgSettings, Settings } from "@bitlasso/sdk"
-import { Label } from "../ui/label"
-import { Switch } from "../ui/switch"
 import { Spinner } from "../ui/spinner"
 
 export type LineItem = {
@@ -45,12 +43,10 @@ export const PaymentRequestForm: React.FC<Props> = ({ onSubmit, orgSettings }) =
 
     const [items, setItems] = useState<LineItem[]>([{ id: '1', title: '', description: '', amount: 0 }])
     const [ready, setReady] = useState(false)
-    const [discountRate, setDiscountRate] = useState(0)
 
     const totalAmount = useMemo(() => items.reduce((sum, item) => sum + item.amount, 0), [items])
     const vatRate = useMemo(() => orgSettings?.vat || 0, [orgSettings])
 
-    const [allowDiscount, setAllowDiscount] = useState(false)
 
     const handleChangeAmount = (val: string, itemId: string) => {
         const amount = parseFloat(val)
@@ -87,14 +83,6 @@ export const PaymentRequestForm: React.FC<Props> = ({ onSubmit, orgSettings }) =
         }
     }
 
-    const handleDiscountChange = (val: string) => {
-        const amount = parseInt(val)
-        if (Number.isNaN(amount)) {
-            setDiscountRate(0)
-            return
-        }
-        setDiscountRate(amount)
-    }
 
     const validItems = items.filter(item => item.title.trim() && item.amount > 0)
 
@@ -103,7 +91,7 @@ export const PaymentRequestForm: React.FC<Props> = ({ onSubmit, orgSettings }) =
             setLoading(true)
             await onSubmit({
                 items: validItems,
-                discountRate
+                discountRate: 0
             })
             setLoading(false)
             setOpen(false)
@@ -117,18 +105,10 @@ export const PaymentRequestForm: React.FC<Props> = ({ onSubmit, orgSettings }) =
         if (!open) {
             setItems([{ id: '1', title: '', description: '', amount: 0 }])
             setReady(false)
-            setAllowDiscount(false)
-            setDiscountRate(10)
         }
         setOpen(open)
     }
 
-    const handleActiveDiscount = (value: boolean) => {
-        setAllowDiscount(value)
-        if (value && discountRate == 0) {
-            setDiscountRate(10)
-        }
-    }
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -235,30 +215,6 @@ export const PaymentRequestForm: React.FC<Props> = ({ onSubmit, orgSettings }) =
                             {vatRate > 0 && <p className="text-xs text-gray-400">Total amount (with VAT): {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(totalAmount * (1 + (vatRate / 100)))}</p>}
                             <p className="text-xs text-gray-400">A BTC payment equivalent will be present and refreshed on the checkout page matching the most recent rate.</p>
                         </CardFooter>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg font-semibold text-black">Loyalty rewards</CardTitle>
-                            <CardDescription>
-                                Let customers earn and redeem loyalty tokens for discounts on future purchases.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-5">
-                            <div className="flex gap-2 bg-gray-50 p-2 border border-border rounded-lg">
-                                <div className="flex flex-col gap-2">
-                                    <Label htmlFor="allow-discount" className="hover:cursor-pointer">Enable token redemption</Label>
-                                    <p className="text-xs text-muted-foreground">Customers can use their loyalty tokens to reduce the total at checkout.</p>
-                                </div>
-                                <Switch checked={allowDiscount} onCheckedChange={handleActiveDiscount} id="allow-discount" />
-                            </div>
-                            {allowDiscount &&
-                                <div className="flex flex-col gap-2">
-                                    <p className="text-sm text-muted-foreground">Set the maximum percentage discount customers can unlock using tokens.</p>
-                                    <Input type="number" min="0" max="100" step="5" value={discountRate} onChange={(e) => handleDiscountChange(e.target.value)} />
-                                    <p className="text-xs text-gray-400">Example: For a $1000 order, customers could redeem up to ${(1000 - (1000 * (1 - discountRate / 100))).toFixed(2)} in discounts.</p>
-                                </div>
-                            }
-                        </CardContent>
                     </Card>
                     {ready && <DialogFooter >
                         <Button onClick={handleActivatePayment} className="w-full">{loading ? <Spinner /> : 'Create'}</Button>

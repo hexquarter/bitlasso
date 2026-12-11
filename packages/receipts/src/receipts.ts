@@ -71,6 +71,23 @@ export function buildReceiptTags(data: WorkReceiptData): string[][] {
 }
 
 /**
+ * Build the unsigned event template for a work receipt.
+ * Use this when you sign with a custom signer (nostr extension, wallet-derived
+ * key, NIP-07…), then publish with `publishEvent`.
+ */
+export function draftWorkReceipt(data: WorkReceiptData) {
+  return {
+    kind: WORK_RECEIPT_KIND,
+    created_at: data.createdAt ?? Math.floor(Date.now() / 1000),
+    tags: buildReceiptTags(data),
+    content: JSON.stringify({
+      title: data.title,
+      description: data.description,
+    }),
+  };
+}
+
+/**
  * Create a signed work receipt event (kind 3078).
  *
  * @param secret  issuer's secret key (Uint8Array or hex string)
@@ -81,19 +98,7 @@ export function createWorkReceipt(
   data: WorkReceiptData,
 ): NostrEvent {
   const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
-  const tags = buildReceiptTags(data);
-  return finalizeEvent(
-    {
-      kind: WORK_RECEIPT_KIND,
-      created_at: data.createdAt ?? Math.floor(Date.now() / 1000),
-      tags,
-      content: JSON.stringify({
-        title: data.title,
-        description: data.description,
-      }),
-    },
-    sk,
-  );
+  return finalizeEvent(draftWorkReceipt(data), sk);
 }
 
 /**

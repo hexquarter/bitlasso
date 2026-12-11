@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { WalletCard } from "@/components/dashboard/wallet-card"
 import { PaymentRequestForm, type PaymentRequestData } from "@/components/dashboard/payment-request"
 import { PaymentTable, type PaymentRequestItem } from "@/components/dashboard/payment-table"
+import { WorkReceiptsPanel } from "@/components/dashboard/work-receipts"
 import { type Asset } from "@/components/dashboard/send"
 import { send } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -448,6 +449,7 @@ export const DashboardPage = () => {
                         }
                     </CardContent>
                 </Card>}
+                {wallet && <WorkReceiptsPanel wallet={wallet} />}
             </div>
         </div>
     )

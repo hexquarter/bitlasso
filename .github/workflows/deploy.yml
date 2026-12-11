@@ -45,8 +45,9 @@ jobs:
         run: npm run build
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
+          name: github-pages
           path: './packages/ui/dist'
 
       - name: Deploy to GitHub Pages

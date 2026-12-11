@@ -1,0 +1,227 @@
+import { finalizeEvent, generateSecretKey, getEventHash, getPublicKey, verifyEvent, type Event as NostrEvent } from 'nostr-tools';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
+import {
+  WORK_CONFIRMATION_KIND,
+  WORK_RECEIPT_KIND,
+  type ParsedReceipt,
+  type ReceiptVerification,
+  type WorkReceiptData,
+} from './protocol.js';
+
+export { generateSecretKey, getPublicKey };
+
+/** Default relays used when a caller does not specify its own set. */
+export const DEFAULT_RELAYS = [
+  'wss://nos.lol',
+  'wss://relay.damus.io',
+  'wss://relay.nostr.band',
+  'wss://relay.primal.net',
+  'wss://nostr.wine',
+];
+
+function tagValues(event: NostrEvent, name: string): string[] {
+  return event.tags.filter((t) => t[0] === name).map((t) => t[1]).filter(Boolean);
+}
+
+function tagValue(event: NostrEvent, name: string): string | undefined {
+  return tagValues(event, name)[0];
+}
+
+function newReceiptId(): string {
+  return bytesToHex(randomBytes(16));
+}
+
+/** Serialize the meaningful content of a receipt for hashing. */
+function contentFingerprint(data: WorkReceiptData): string {
+  const stable: Array<[string, string]> = [];
+  stable.push(['title', data.title]);
+  if (data.description) stable.push(['description', data.description]);
+  if (data.amountSats !== undefined) stable.push(['amount', String(data.amountSats)]);
+  if (data.currency) stable.push(['currency', data.currency]);
+  if (data.paymentMethod) stable.push(['paymentMethod', data.paymentMethod]);
+  if (data.paymentRef) stable.push(['paymentRef', data.paymentRef]);
+  if (data.deliverable) stable.push(['deliverable', data.deliverable]);
+  if (data.workRef) stable.push(['workRef', data.workRef]);
+  if (data.issuerName) stable.push(['issuerName', data.issuerName]);
+  if (data.tags?.length) stable.push(['tags', data.tags.join(',')]);
+  return bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(stable))));
+}
+
+/**
+ * Build the tag list for a work receipt event.
+ */
+export function buildReceiptTags(data: WorkReceiptData): string[][] {
+  const tags: string[][] = [
+    ['d', data.id ?? newReceiptId()],
+    ['alt', `Work receipt: ${data.title}`],
+  ];
+  if (data.client) tags.push(['client', data.client]);
+  if (data.amountSats !== undefined) tags.push(['amount', String(data.amountSats)]);
+  if (data.currency) tags.push(['currency', data.currency]);
+  if (data.paymentMethod) tags.push(['payment_method', data.paymentMethod]);
+  if (data.paymentRef) tags.push(['payment_ref', data.paymentRef]);
+  if (data.deliverable) tags.push(['deliverable', data.deliverable]);
+  if (data.workRef) tags.push(['work', data.workRef]);
+  if (data.issuerName) tags.push(['issuer', data.issuerName]);
+  if (data.agent) tags.push(['agent', 'true']);
+  if (data.tags?.length) for (const t of data.tags) tags.push(['t', t]);
+  tags.push(['fingerprint', contentFingerprint(data)]);
+  return tags;
+}
+
+/**
+ * Create a signed work receipt event (kind 3078).
+ *
+ * @param secret  issuer's secret key (Uint8Array or hex string)
+ * @param data    receipt payload
+ */
+export function createWorkReceipt(
+  secret: Uint8Array | string,
+  data: WorkReceiptData,
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  const tags = buildReceiptTags(data);
+  return finalizeEvent(
+    {
+      kind: WORK_RECEIPT_KIND,
+      created_at: data.createdAt ?? Math.floor(Date.now() / 1000),
+      tags,
+      content: JSON.stringify({
+        title: data.title,
+        description: data.description,
+      }),
+    },
+    sk,
+  );
+}
+
+/**
+ * Create a client countersignature event (kind 3079) confirming that the work
+ * described in a receipt was actually received. This is what turns a receipt
+ * into a two-party, dispute-resistant record.
+ */
+export function countersignReceipt(
+  secret: Uint8Array | string,
+  receipt: NostrEvent,
+  options: { note?: string; rating?: 1 | 0 | -1; createdAt?: number } = {},
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  const d = tagValue(receipt, 'd') ?? '';
+  const coordinate = `3078:${receipt.pubkey}:${d}`;
+  return finalizeEvent(
+    {
+      kind: WORK_CONFIRMATION_KIND,
+      created_at: options.createdAt ?? Math.floor(Date.now() / 1000),
+      tags: [
+        ['d', d],
+        ['alt', 'Work receipt confirmation'],
+        ['a', coordinate],
+        ['e', receipt.id],
+        ['p', receipt.pubkey],
+        ...(options.rating !== undefined ? [['rating', String(options.rating)] as string[]] : []),
+      ],
+      content: options.note ?? '',
+    },
+    sk,
+  );
+}
+
+/**
+ * Verify a work receipt event: signature integrity plus required structure.
+ */
+export function verifyWorkReceipt(event: NostrEvent): ReceiptVerification {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  if (event.kind !== WORK_RECEIPT_KIND) errors.push(`expected kind ${WORK_RECEIPT_KIND}, got ${event.kind}`);
+  if (!verifyEvent(event)) errors.push('invalid signature');
+  if (getEventHash(event) !== event.id) errors.push('event id does not match content (tampered)');
+  if (!tagValue(event, 'd')) errors.push('missing d tag (receipt id)');
+  if (!event.content || event.content.length === 0) errors.push('empty content');
+
+  let parsed: { title?: string; description?: string } = {};
+  try {
+    parsed = JSON.parse(event.content);
+  } catch {
+    errors.push('content is not valid JSON');
+  }
+  if (!parsed.title) errors.push('missing title');
+
+  if (!tagValues(event, 'payment_ref').length && !tagValues(event, 'work').length && !tagValues(event, 'deliverable').length) {
+    warnings.push('no payment reference, work reference or deliverable proof — receipt is self-attested only');
+  }
+  if (!tagValues(event, 'client').length) {
+    warnings.push('not countersigned by a client — one-party attestation');
+  }
+
+  return {
+    valid: errors.length === 0,
+    id: tagValue(event, 'd'),
+    pubkey: event.pubkey,
+    errors,
+    warnings,
+  };
+}
+
+/**
+ * Verify a client countersignature against its receipt.
+ * The receipt event must be provided so the `a`/`e`/`p` bindings can be checked.
+ */
+export function verifyReceiptConfirmation(
+  receipt: NostrEvent,
+  confirmation: NostrEvent,
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  if (confirmation.kind !== WORK_CONFIRMATION_KIND) errors.push(`expected kind ${WORK_CONFIRMATION_KIND}`);
+  if (!verifyEvent(confirmation)) errors.push('invalid signature');
+  if (getEventHash(confirmation) !== confirmation.id) errors.push('event id does not match content (tampered)');
+  if (!tagValue(receipt, 'd')) errors.push('receipt is missing its d tag');
+
+  const d = tagValue(receipt, 'd');
+  const coordinate = `3078:${receipt.pubkey}:${d}`;
+  if (tagValue(confirmation, 'a') !== coordinate) errors.push('a tag does not match receipt coordinate');
+  if (!tagValues(confirmation, 'e').includes(receipt.id)) errors.push('e tag does not reference the receipt id');
+  if (tagValue(confirmation, 'p') !== receipt.pubkey) errors.push('p tag does not reference the issuer');
+  if (confirmation.pubkey === receipt.pubkey) errors.push('self-signature: countersigner is the issuer');
+
+  return { valid: errors.length === 0, errors };
+}
+
+/**
+ * Parse a work receipt event into a friendly object.
+ */
+export function parseWorkReceipt(event: NostrEvent): ParsedReceipt | null {
+  let content: { title?: string; description?: string };
+  try {
+    content = JSON.parse(event.content);
+  } catch {
+    return null;
+  }
+  const d = tagValue(event, 'd') ?? '';
+  return {
+    id: d,
+    pubkey: event.pubkey,
+    createdAt: event.created_at,
+    title: content.title ?? '',
+    description: content.description,
+    amountSats: tagValues(event, 'amount')[0] !== undefined ? Number(tagValue(event, 'amount')) : undefined,
+    currency: tagValue(event, 'currency'),
+    paymentMethod: (tagValue(event, 'payment_method') as ParsedReceipt['paymentMethod']) ?? 'none',
+    paymentRef: tagValue(event, 'payment_ref'),
+    deliverable: tagValue(event, 'deliverable'),
+    workRef: tagValue(event, 'work'),
+    issuerName: tagValue(event, 'issuer'),
+    agent: tagValue(event, 'agent') === 'true',
+    tags: tagValues(event, 't'),
+    client: tagValue(event, 'client'),
+    coordinate: `3078:${event.pubkey}:${d}`,
+  };
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  if (hex.length % 2 !== 0) throw new Error('invalid hex key length');
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}

@@ -1,0 +1,48 @@
+{
+  "name": "@bitlasso/receipts",
+  "version": "0.1.0",
+  "description": "Backendless verifiable work receipts on Nostr — proof of delivered work for humans and AI agents",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "./dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "keywords": [
+    "nostr",
+    "bitcoin",
+    "lightning",
+    "work-receipts",
+    "proof-of-work",
+    "ai-agents",
+    "mcp",
+    "reputation",
+    "typescript"
+  ],
+  "author": "HexQuarter",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hexquarter/bitlasso"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.0.0",
+    "nostr-tools": "^2.23.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}

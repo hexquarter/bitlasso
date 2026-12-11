@@ -1,0 +1,76 @@
+/**
+ * BitLasso Work Receipts — protocol constants and types.
+ *
+ * A work receipt is a signed, backendless Nostr event that attests that a unit
+ * of work was delivered and (optionally) paid in bitcoin. Anyone can verify it
+ * with nothing but the event itself and a relay. No server, no custody.
+ */
+
+/** Addressable event (NIP-33) carrying a work receipt issued by the worker. */
+export const WORK_RECEIPT_KIND = 3078;
+
+/** Addressable event (NIP-33) carrying a client countersignature for a receipt. */
+export const WORK_CONFIRMATION_KIND = 3079;
+
+export type PaymentMethod = 'bolt11' | 'payment_hash' | 'spark' | 'onchain' | 'none';
+
+export interface WorkReceiptData {
+  /** Short title of the delivered work */
+  title: string;
+  /** Optional longer description of the work */
+  description?: string;
+  /** Amount received (or due) in satoshis */
+  amountSats?: number;
+  /** ISO-8601 currency if amount is not sats (e.g. "USD"), omit for sats */
+  currency?: string;
+  /** How the work was paid / will be paid */
+  paymentMethod?: PaymentMethod;
+  /** Payment reference: bolt11 invoice, lightning payment hash, spark tx, or btc txid */
+  paymentRef?: string;
+  /** Proof of delivery: sha256 hex of the deliverable, or a URI */
+  deliverable?: string;
+  /** NIP-19 code (nevent/naddr) referencing the Nostr event documenting the work */
+  workRef?: string;
+  /** Name of the issuing agent (human, or agent software + version) */
+  issuerName?: string;
+  /** Whether the work was performed by an autonomous software agent */
+  agent?: boolean;
+  /** Free-form topic tags */
+  tags?: string[];
+  /** Client's Nostr pubkey (hex) the receipt is issued to; enables countersigning */
+  client?: string;
+  /** Explicit d-tag value; a random one is generated if omitted */
+  id?: string;
+  /** Creation time (seconds); defaults to now */
+  createdAt?: number;
+}
+
+export interface ParsedReceipt {
+  id: string;
+  pubkey: string;
+  createdAt: number;
+  title: string;
+  description?: string;
+  amountSats?: number;
+  currency?: string;
+  paymentMethod: PaymentMethod;
+  paymentRef?: string;
+  deliverable?: string;
+  workRef?: string;
+  issuerName?: string;
+  agent: boolean;
+  tags: string[];
+  /** Pubkey hex of the client, if a countersigned client is bound */
+  client?: string;
+  /** Addressable event coordinate a/npub form: `3078:<pubkey>:<d>` */
+  coordinate: string;
+}
+
+export interface ReceiptVerification {
+  valid: boolean;
+  id?: string;
+  pubkey?: string;
+  errors: string[];
+  /** Confidence notes — the receipt may be valid but weak (e.g. no payment proof) */
+  warnings: string[];
+}

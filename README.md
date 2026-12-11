@@ -2,49 +2,68 @@
 
 Work becomes value. Value returns as opportunity.
 
-BitLasso turns completed work into Bitcoin-anchored receipts that power repeat business.
+BitLasso turns completed work into **verifiable work receipts** on Nostr — signed by the worker, countersigned by the client, verifiable by anyone with nothing but a relay.
 
-Each paid project can mint a verifiable work receipt.
-Clients redeem those receipts for discounts on future projects — creating a continuous loop of collaboration.
+Proof of Work becomes Proof of Trust.
 
-Proof of Work becomes Proof of Loyalty.
+## Now: the work-receipt layer for the agent economy
+
+AI agents increasingly transact — but nothing answers the trust question: *did the agent actually deliver?* BitLasso receipts are the portable answer:
+
+- **Issued by the worker** (human or agent) as a signed Nostr event (kind `3078`)
+- **Countersigned by the client** (kind `3079`) — a two-party, dispute-resistant record
+- **Anchored to Bitcoin**: amount in sats, lightning payment hash or invoice reference
+- **Backendless**: data lives on public Nostr relays. No server, no custody, nothing to trust except signatures
+- **Agent-native**: ships as an MCP server, so Claude and any MCP client can issue and verify receipts natively
+
+### Packages
+
+| Package | What it does |
+|---|---|
+| `@bitlasso/receipts` | Pure TypeScript library: create, sign, publish, fetch and verify work receipts (no backend required) |
+| `@bitlasso/mcp` | MCP server (`bitlasso-mcp`) so AI agents can issue/verify receipts via the Model Context Protocol |
+| `@bitlasso/sdk` | Full BitLasso SDK (wallet + API client for the hosted checkout) |
+| `packages/ui` | The BitLasso app: Lightning checkouts, loyalty receipts, redemption |
+| `packages/server` | Optional backend for the hosted checkout flow (non-custodial; funds never touch it) |
+
+### Use it with an agent
+
+```sh
+npm install -g @bitlasso/mcp
+BITLASSO_NSEC=nsec1... bitlasso-mcp
+```
+
+Add to your MCP client config; the agent gets tools: `issue_work_receipt`,
+`fetch_work_receipts`, `verify_work_receipt`, `identity`.
+
+### Use it from code
+
+```sh
+npm install @bitlasso/receipts
+```
+
+See [`packages/receipts/README.md`](packages/receipts/README.md).
 
 ## Motivation
 Most loyalty systems reward spending. Crypto loyalty often rewards speculation.
+Reputation systems claim trust. BitLasso anchors trust in signatures and bitcoin.
 
 BitLasso rewards completed work.
 
-There is no durable mechanism in B2B relationships to:
+There is no durable mechanism in B2B — or human-to-agent — relationships to:
 
 - Tokenize delivered value
 - Anchor it to Bitcoin
-- Make it redeemable
+- Make it verifiable and portable
 - Reinforce long-term collaboration
 - Payments are isolated events. BitLasso turns them into recurring relationships.
-
-## Value proposition
-BitLasso is a non-custodial system that:
-
-- Generates Bitcoin payment requests
-- Mints work receipts after payment confirmation
-- Allows clients to redeem receipts for future discounts
-- Keeps custody with the issuer and the client
-- Funds never pass through BitLasso.
-
-This is operational real-world asset (oRWA) — grounded in delivered work, not speculation.
-
-## The Loop of Work
-- Get Paid: Create a Bitcoin payment request and receive funds directly to your wallet.
-- Issue a Receipt: Once payment is confirmed, mint a work receipt to your client’s wallet.
-- Build Loyalty: Each receipt represents completed work and earned trust.
-- Redeem: Clients redeem receipts for discounts on future projects — restarting the loop.
-- Four steps. One continuous loop.
 
 ## Design Principles
 
 - Bitcoin-first
+- Nostr-native
 - Non-custodial by default
-- Receipts minted only after confirmed payment
+- Backendless where possible: state lives in signed events on public relays
 - No speculation
 - No financial engineering
 - No custody of funds

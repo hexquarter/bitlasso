@@ -1,0 +1,129 @@
+import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools';
+import type { ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
+import { DEFAULT_RELAYS, createWorkReceipt, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
+import { WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
+
+/** A receipt enriched with its verification status and optional countersignature. */
+export interface VerifiedReceipt {
+  event: NostrEvent;
+  parsed: ParsedReceipt | null;
+  verification: ReceiptVerification;
+  /** Client confirmation, if one was found on the relays */
+  confirmation?: NostrEvent;
+  confirmationValid?: boolean;
+}
+
+/**
+ * Fetch work receipts issued by one or more pubkeys from relays.
+ * Backendless: reads from public relays only, nothing is stored anywhere.
+ */
+export async function fetchWorkReceipts(options: {
+  pubkeys: string[];
+  relays?: string[];
+  /** Only receipts newer than this unix time (seconds) */
+  since?: number;
+  /** Max events to request */
+  limit?: number;
+  /** Abort signal for canceling the subscription */
+  signal?: AbortSignal;
+  /** Timeout in ms to wait for relays (default 4000) */
+  timeoutMs?: number;
+}): Promise<VerifiedReceipt[]> {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const filter: Filter = {
+    authors: options.pubkeys,
+    kinds: [WORK_RECEIPT_KIND],
+    limit: options.limit ?? 200,
+    ...(options.since ? { since: options.since } : {}),
+  };
+
+  const events = await pool.querySync(relays, filter, { maxWait: options.timeoutMs ?? 4000 } as never);
+  const list = [...events].sort((a, b) => b.created_at - a.created_at);
+  const results: VerifiedReceipt[] = list.map((event) => ({
+    event,
+    parsed: parseWorkReceipt(event),
+    verification: verifyWorkReceipt(event),
+  }));
+
+  // Try to find countersignatures for receipts bound to a client.
+  const withClient = results.filter((r) => r.parsed?.client);
+  if (withClient.length) {
+    try {
+      const confirmations = await pool.querySync(
+        relays,
+        { kinds: [WORK_CONFIRMATION_KIND], authors: withClient.map((r) => r.parsed!.client!), limit: 500 },
+        { maxWait: options.timeoutMs ?? 4000 },
+      );
+      for (const r of withClient) {
+        const match = confirmations.find((c) =>
+          c.tags.some((t) => t[0] === 'e' && t[1] === r.event.id),
+        );
+        if (match) {
+          const { valid } = verifyReceiptConfirmation(r.event, match);
+          r.confirmation = match;
+          r.confirmationValid = valid;
+        }
+      }
+    } catch {
+      // countersignature lookup is best-effort
+    }
+  }
+
+  try { pool.close(relays); } catch { /* noop */ }
+  return results;
+}
+
+/**
+ * Publish any signed Nostr event to a set of relays.
+ * Returns the relay urls that accepted the event.
+ */
+export async function publishEvent(event: NostrEvent, relays?: string[]): Promise<string[]> {
+  const pool = new SimplePool();
+  const targets = relays?.length ? relays : DEFAULT_RELAYS;
+  const ok = await Promise.all(targets.map(async (relay) => {
+    try {
+      const res = await Promise.resolve(pool.publish([relay], event)).then((r) => (Array.isArray(r) ? Promise.all(r) : r));
+      return res.length > 0 ? relay : null;
+    } catch {
+      return null;
+    }
+  }));
+  try { pool.close(targets); } catch { /* noop */ }
+  return ok.filter(Boolean) as string[];
+}
+
+/**
+ * Create, sign and publish a work receipt in one call.
+ */
+export async function issueWorkReceipt(
+  secret: Uint8Array | string,
+  data: WorkReceiptData,
+  options: { relays?: string[] } = {},
+): Promise<{ event: NostrEvent; publishedTo: string[] }> {
+  const event = createWorkReceipt(secret, data);
+  const publishedTo = await publishEvent(event, options.relays);
+  return { event, publishedTo };
+}
+
+/**
+ * Build an aggregate reputation summary from a list of verified receipts.
+ * Everything is derived from signed data the caller can re-verify independently.
+ */
+export function summarizeReputation(receipts: VerifiedReceipt[]) {
+  const valid = receipts.filter((r) => r.verification.valid);
+  const countersigned = valid.filter((r) => r.confirmationValid);
+  const totalSats = valid.reduce((sum, r) => sum + (r.parsed?.amountSats ?? 0), 0);
+  const distinctClients = new Set(valid.map((r) => r.parsed?.client).filter(Boolean));
+  const first = valid.at(-1)?.parsed?.createdAt;
+  const last = valid[0]?.parsed?.createdAt;
+  return {
+    receiptCount: valid.length,
+    countersignedCount: countersigned.length,
+    distinctClients: distinctClients.size,
+    totalSats,
+    firstReceiptAt: first,
+    lastReceiptAt: last,
+    invalidCount: receipts.length - valid.length,
+  };
+}

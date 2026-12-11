@@ -1,0 +1,37 @@
+{
+  "name": "@bitlasso/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for BitLasso verifiable work receipts — let AI agents issue and verify proof-of-work credentials on Nostr",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "bitlasso-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "nostr",
+    "bitcoin",
+    "work-receipts",
+    "ai-agents",
+    "modelcontextprotocol"
+  ],
+  "author": "HexQuarter",
+  "license": "MIT",
+  "dependencies": {
+    "@bitlasso/receipts": "^0.1.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "nostr-tools": "^2.23.3",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.8.3"
+  }
+}

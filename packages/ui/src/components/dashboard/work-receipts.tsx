@@ -26,6 +26,7 @@ interface ReceiptRow {
   countersigned?: boolean
   agent: boolean
   client?: string
+  paymentTo?: string
   coordinate: string
 }
 
@@ -43,6 +44,12 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
 
   const pubkey = wallet.nostrConnection.pubkey
   const npub = nip19.npubEncode(pubkey)
+  const [paymentTo, setPaymentTo] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    // Embed a payable lightning address so receipts are directly payable
+    wallet.getLightningAddress().then(setPaymentTo).catch(() => setPaymentTo(undefined))
+  }, [wallet])
 
   const loadReceipts = useCallback(async () => {
     setLoading(true)
@@ -57,6 +64,7 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
         countersigned: f.confirmationValid,
         agent: f.parsed?.agent ?? false,
         client: f.parsed?.client,
+        paymentTo: f.parsed?.paymentTo,
         coordinate: f.parsed?.coordinate ?? '',
       })))
       setSummary(Receipts.summarizeReputation(fetched))
@@ -93,6 +101,7 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
         issuerName: undefined,
         agent: isAgent,
         client,
+        paymentTo,
       })
       const signed = await wallet.nostrConnection.sign(draft)
       const publishedTo = await Receipts.publishEvent(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])
@@ -204,7 +213,12 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
                 {r.client && (r.countersigned
                   ? <span title="Countersigned by client"><ShieldCheck className="h-4 w-4 text-primary" /></span>
                   : <span title="Awaiting client countersignature"><UserRound className="h-4 w-4 text-muted-foreground" /></span>)}
-                <span className={`font-mono text-[10px] uppercase tracking-wider px-2 py-1 rounded-full ${r.valid ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive'}`}>
+                {r.paymentTo && (
+                <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-primary/10 text-primary" title={`Payable at ${r.paymentTo}`}>
+                  payable
+                </span>
+              )}
+              <span className={`font-mono text-[10px] uppercase tracking-wider px-2 py-1 rounded-full ${r.valid ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive'}`}>
                   {r.valid ? 'valid' : 'invalid'}
                 </span>
               </div>

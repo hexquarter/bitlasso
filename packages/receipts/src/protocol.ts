@@ -44,6 +44,8 @@ export interface WorkReceiptData {
   client?: string;
   /** Job offer coordinate (`3090:<pubkey>:<d>`) this receipt fulfills */
   job?: string;
+  /** Payee's lightning address (LUD-16) — makes the receipt directly payable */
+  paymentTo?: string;
   /** Explicit d-tag value; a random one is generated if omitted */
   id?: string;
   /** Creation time (seconds); defaults to now */
@@ -69,6 +71,8 @@ export interface ParsedReceipt {
   client?: string;
   /** Job offer coordinate this receipt fulfills */
   job?: string;
+  /** Payee lightning address (LUD-16) — the receipt is directly payable */
+  paymentTo?: string;
   /** Addressable event coordinate a/npub form: `3078:<pubkey>:<d>` */
   coordinate: string;
 }

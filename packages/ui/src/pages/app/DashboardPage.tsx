@@ -7,6 +7,7 @@ import { WalletCard } from "@/components/dashboard/wallet-card"
 import { PaymentRequestForm, type PaymentRequestData } from "@/components/dashboard/payment-request"
 import { PaymentTable, type PaymentRequestItem } from "@/components/dashboard/payment-table"
 import { WorkReceiptsPanel } from "@/components/dashboard/work-receipts"
+import { AgentJobsPanel } from "@/components/dashboard/agent-jobs"
 import { type Asset } from "@/components/dashboard/send"
 import { send } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -297,6 +298,7 @@ export const DashboardPage = () => {
                 </Alert>}
             </div>
 
+            {wallet && <WorkReceiptsPanel wallet={wallet} />}
             <div className="grid lg:grid-cols-3 gap-2">
                 <Card className="col-span-1">
                     <CardHeader className="font-mono uppercase tracking-wider text-gray-500 text-xs flex justify-between items-center">
@@ -430,7 +432,7 @@ export const DashboardPage = () => {
                         }
                     </CardContent>
                 </Card>}
-                {wallet && <WorkReceiptsPanel wallet={wallet} />}
+                {wallet && <AgentJobsPanel wallet={wallet} />}
             </div>
         </div>
     )

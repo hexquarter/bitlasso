@@ -19,6 +19,8 @@ export interface VerifiedReceipt {
  */
 export async function fetchWorkReceipts(options: {
   pubkeys: string[];
+  /** Alternatively (or additionally) fetch receipts bound to this client pubkey (via the `client` tag) */
+  clientPubkey?: string;
   relays?: string[];
   /** Only receipts newer than this unix time (seconds) */
   since?: number;
@@ -32,9 +34,10 @@ export async function fetchWorkReceipts(options: {
   const pool = new SimplePool();
   const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
   const filter: Filter = {
-    authors: options.pubkeys,
     kinds: [WORK_RECEIPT_KIND],
     limit: options.limit ?? 200,
+    ...(options.pubkeys.length ? { authors: options.pubkeys } : {}),
+    ...(options.clientPubkey ? { '#client': [options.clientPubkey] } : {}),
     ...(options.since ? { since: options.since } : {}),
   };
 

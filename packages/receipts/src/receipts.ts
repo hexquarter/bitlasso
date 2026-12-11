@@ -70,6 +70,7 @@ export function buildReceiptTags(data: WorkReceiptData): string[][] {
   if (data.agent) tags.push(['agent', 'true']);
   if (data.tags?.length) for (const t of data.tags) tags.push(['t', t]);
   if (data.job) tags.push(['job', data.job]);
+  if (data.paymentTo) tags.push(['payment_to', data.paymentTo]);
   tags.push(['fingerprint', contentFingerprint(data)]);
   return tags;
 }
@@ -106,6 +107,31 @@ export function createWorkReceipt(
 }
 
 /**
+ * Build the unsigned event template for a client countersignature (kind 3079).
+ * Sign the result with any signer (wallet Nostr key, extension…) and publish.
+ */
+export function draftReceiptConfirmation(
+  receipt: NostrEvent,
+  options: { note?: string; rating?: 1 | 0 | -1; createdAt?: number } = {},
+) {
+  const d = tagValue(receipt, 'd') ?? '';
+  const coordinate = `3078:${receipt.pubkey}:${d}`;
+  return {
+    kind: WORK_CONFIRMATION_KIND,
+    created_at: options.createdAt ?? Math.floor(Date.now() / 1000),
+    tags: [
+      ['d', d],
+      ['alt', 'Work receipt confirmation'],
+      ['a', coordinate],
+      ['e', receipt.id],
+      ['p', receipt.pubkey],
+      ...(options.rating !== undefined ? [['rating', String(options.rating)] as string[]] : []),
+    ],
+    content: options.note ?? '',
+  };
+}
+
+/**
  * Create a client countersignature event (kind 3079) confirming that the work
  * described in a receipt was actually received. This is what turns a receipt
  * into a two-party, dispute-resistant record.
@@ -116,24 +142,7 @@ export function countersignReceipt(
   options: { note?: string; rating?: 1 | 0 | -1; createdAt?: number } = {},
 ): NostrEvent {
   const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
-  const d = tagValue(receipt, 'd') ?? '';
-  const coordinate = `3078:${receipt.pubkey}:${d}`;
-  return finalizeEvent(
-    {
-      kind: WORK_CONFIRMATION_KIND,
-      created_at: options.createdAt ?? Math.floor(Date.now() / 1000),
-      tags: [
-        ['d', d],
-        ['alt', 'Work receipt confirmation'],
-        ['a', coordinate],
-        ['e', receipt.id],
-        ['p', receipt.pubkey],
-        ...(options.rating !== undefined ? [['rating', String(options.rating)] as string[]] : []),
-      ],
-      content: options.note ?? '',
-    },
-    sk,
-  );
+  return finalizeEvent(draftReceiptConfirmation(receipt, options), sk);
 }
 
 /**
@@ -225,6 +234,7 @@ export function parseWorkReceipt(event: NostrEvent): ParsedReceipt | null {
     tags: tagValues(event, 't'),
     client: tagValue(event, 'client'),
     job: tagValue(event, 'job'),
+    paymentTo: tagValue(event, 'payment_to'),
     coordinate: `3078:${event.pubkey}:${d}`,
   };
 }

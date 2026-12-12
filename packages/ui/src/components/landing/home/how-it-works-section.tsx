@@ -3,6 +3,7 @@
 import { useRef, useState } from "react"
 import { BadgeCheck, FileText, ShieldCheck, Zap } from "lucide-react"
 import { useInView } from "@/hooks/use-in-view"
+import { WorkflowDemo } from "./workflow-demo"
 
 const steps = [
   {
@@ -38,7 +39,7 @@ export function HowItWorksSection() {
   const [selected, setSelected] = useState(0)
 
   return (
-    <section id="how-it-works" className="relative overflow-hidden border-t border-border/40 bg-slate-50 px-6 py-32 sm:px-10 md:py-40 lg:px-16">
+    <section id="how-it-works" className="relative overflow-hidden border-t border-border/40 bg-slate-50 px-4 sm:px-10 py-20 md:py-40 lg:px-16">
       <div ref={ref} className="mx-auto max-w-[90rem]">
         <div className="flex flex-col gap-8">
           <div className={`transition-all duration-1000`}>
@@ -95,6 +96,8 @@ const receipt = createWorkReceipt(secretKey, {
 })
 await publishEvent(receipt)  // → public Nostr relays`}</code></pre>
         </div>
+
+        <WorkflowDemo />
       </div>
     </section>
   )

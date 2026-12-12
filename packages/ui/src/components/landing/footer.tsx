@@ -6,7 +6,7 @@ import { Link } from 'react-router'
 
 export function Footer() {
     return (
-        <footer className="border-t border-border/40 px-6 py-16 sm:px-10 md:py-20 lg:px-16">
+        <footer className="border-t border-border/40 px-4 sm:px-10 py-12 md:py-20 lg:px-16">
             <div className="mx-auto flex max-w-[90rem] gap-10 flex-col">
                 <div className='flex flex-col md:justify-between md:flex-row gap-5'>
                     <div className='flex flex-col gap-5'>

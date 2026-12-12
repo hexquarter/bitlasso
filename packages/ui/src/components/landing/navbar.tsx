@@ -24,7 +24,7 @@ export function Navbar() {
                             <img src={LogoPng} className='w-10' />
                             <div className='font-serif tracking-tighter text-foreground flex items-center'>
                                 <p className="flex gap-2 items-end">
-                                    <a className="text-4xl" href='#'>
+                                    <a className="text-3xl sm:text-4xl" href='#'>
                                         <span className="text-primary">bit</span>lasso
                                     </a>
                                 </p>

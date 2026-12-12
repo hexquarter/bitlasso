@@ -52,7 +52,7 @@ export function WhyBitlassoSection() {
   const isInView = useInView(ref, { once: true, margin: "-80px" })
 
   return (
-    <section id="problem" className="relative border-t border-border/40 px-6 py-32 sm:px-10 md:py-40 lg:px-16 bg-white">
+    <section id="problem" className="relative border-t border-border/40 px-4 sm:px-10 py-20 md:py-40 lg:px-16 bg-white">
       <div ref={ref} className="mx-auto max-w-[90rem]">
         <div className="grid gap-20">
           <div className="space-y-10">
@@ -92,7 +92,7 @@ export function WhyBitlassoSection() {
             </p>
 
             {/* Differentiators */}
-            <div className="mx-auto mt-20 flex max-w-4xl flex-col gap-3">
+            <div className="mx-auto mt-10 md:mt-20 flex max-w-4xl flex-col gap-3">
               {differentiators.map((item, i) => (
                 <div
                   key={i}

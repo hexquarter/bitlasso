@@ -10,7 +10,7 @@ export function CtaSection() {
   const isInView = useInView(ref, { once: true, margin: "-80px" })
 
   return (
-    <section id="cta" className="relative border-t border-border/40 px-6 py-36 sm:px-10 md:py-48 lg:px-16">
+    <section id="cta" className="relative border-t border-border/40 px-4 sm:px-10 py-24 md:py-48 lg:px-16">
       {/* Background center line continues from hero */}
       <div className="pointer-events-none absolute inset-y-0 left-[calc(50%-0.5px)] w-px bg-border/20" />
 

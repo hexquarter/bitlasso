@@ -109,7 +109,7 @@ export function HeroSection() {
                         When an agent (or you) delivers paid work, the receipt issues itself — payment address embedded, countersigned by the client, verifiable by anyone. No backend. No platform.
                     </p>
 
-                    <div className="animate-fade-up opacity-0 delay-200 mt-12 w-full max-w-sm lg:hidden">
+                    <div className="animate-fade-up opacity-0 delay-200 mt-12 w-full max-w-sm self-center lg:hidden">
                         <ReceiptCard />
                     </div>
 

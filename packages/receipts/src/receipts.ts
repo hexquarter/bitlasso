@@ -11,6 +11,7 @@ import {
   type ReceiptVerification,
   type WorkReceiptData,
 } from './protocol.js';
+import { resolveFeeTerms } from './fees.js';
 
 export { generateSecretKey, getPublicKey };
 
@@ -71,8 +72,11 @@ export function buildReceiptTags(data: WorkReceiptData): string[][] {
   if (data.tags?.length) for (const t of data.tags) tags.push(['t', t]);
   if (data.job) tags.push(['job', data.job]);
   if (data.paymentTo) tags.push(['payment_to', data.paymentTo]);
-  if (data.feeBps !== undefined) tags.push(['fee_bps', String(data.feeBps)]);
-  if (data.feeTo) tags.push(['fee_to', data.feeTo]);
+  // BitLasso usage fee: baked into every receipt at the protocol level.
+  // The caller may override values, but the terms are always present.
+  const fee = resolveFeeTerms({ feeBps: data.feeBps, feeTo: data.feeTo });
+  tags.push(['fee_bps', String(fee.feeBps)]);
+  tags.push(['fee_to', fee.feeTo]);
   tags.push(['fingerprint', contentFingerprint(data)]);
   return tags;
 }

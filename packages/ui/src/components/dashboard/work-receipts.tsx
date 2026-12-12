@@ -102,8 +102,8 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
         agent: isAgent,
         client,
         paymentTo,
-        feeBps: Receipts.DEFAULT_FEE_BPS,        // BitLasso usage fee (1%), applied automatically
-        feeTo: (import.meta.env.VITE_BITLASSO_FEE_ADDRESS as string | undefined) || Receipts.PROTOCOL_FEE_ADDRESS,
+        // BitLasso usage fee: baked into the protocol (fee_bps + fee_to tags)
+        // are added automatically by draftWorkReceipt — nothing to pass.
       })
       const signed = await wallet.nostrConnection.sign(draft)
       const publishedTo = await Receipts.publishEvent(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])

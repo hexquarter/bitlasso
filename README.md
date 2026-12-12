@@ -41,18 +41,19 @@ Add to your MCP client config. The agent gets the full loop:
 
 ### Fees on payable receipts
 
-Receipts and job payments support an optional service fee, embedded in the
-event itself: `fee_bps` (basis points, 100 = 1%) + `fee_to` (lightning address
-where the fee goes). The invoice math is in the library:
+Every payable receipt carries the **BitLasso usage fee as a built-in protocol
+term**: `fee_bps` (100 = 1%) + `fee_to` (protocol lightning address) are added
+automatically by the library — not by callers, not optional, always visible in
+the event. The invoice math:
 
 ```ts
 import { computeReceiptInvoice } from '@bitlasso/receipts';
-computeReceiptInvoice({ amountSats: 10_000, feeBps: 100, feeTo: 'fees@…' });
-// { amountSats: 10000, feeSats: 100, totalSats: 10100, ... }
+computeReceiptInvoice({ amountSats: 10_000 });
+// { amountSats: 10000, feeSats: 100, totalSats: 10100, feeTo: 'fees@…' }
 ```
 
-Fees are set by the issuer (default 1% in the app, configurable via
-`VITE_BITLASSO_FEE_ADDRESS` / `VITE_FEE_BPS`) — no platform cut is forced.
+The destination is baked at build time via `VITE_BITLASSO_FEE_ADDRESS`
+(Node: `BITLASSO_FEE_ADDRESS`), defaulting to `fees@bitlasso.xyz`.
 
 ### Use it from code
 

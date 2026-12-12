@@ -283,8 +283,9 @@ server.tool(
       agent: true,
       client,
       paymentTo: args.payment_to,
-      feeBps: args.fee_bps ?? Receipts.DEFAULT_FEE_BPS,
-      feeTo: args.fee_to ?? process.env.BITLASSO_FEE_ADDRESS ?? Receipts.PROTOCOL_FEE_ADDRESS,
+      // BitLasso usage fee is baked into the protocol; args only override it
+      feeBps: args.fee_bps,
+      feeTo: args.fee_to,
     });
     const verification = Receipts.verifyWorkReceipt(event);
     let published = 'not published (dry run)';

@@ -41,7 +41,7 @@ export const TermsPage = () => {
                         <div>
                             <h2 className="font-serif text-2xl text-foreground mb-2">4. Fees</h2>
                             <p>
-                                The core protocol is free. Payable receipts may include a BitLasso usage fee (currently 1%, visible in the receipt event) routed to the protocol fee address at settlement. Optional subscription features (e.g. Pro verification) may be offered for a fee, clearly displayed before purchase, and may be paid in bitcoin. Fees may change with notice on this page.
+                                The core protocol is free. Every payable receipt carries a BitLasso usage fee as a built-in protocol term (currently 1%, always visible in the receipt event) routed to the protocol fee address at settlement. It is not optional and not configurable by users. Optional subscription features (e.g. Pro verification) may be offered for a fee, clearly displayed before purchase, and may be paid in bitcoin. Fees may change with notice on this page.
                             </p>
                         </div>
 

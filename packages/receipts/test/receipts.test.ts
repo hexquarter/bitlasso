@@ -127,11 +127,9 @@ test('fee math: total = amount + fee, fee only when destination set', async () =
   assert.equal(withFee.totalSats, 10_100);
   assert.equal(withFee.feeTo, 'fees@x.com');
 
-  const noDest = computeReceiptInvoice({ amountSats: 10_000, feeBps: 100 });
-  assert.equal(noDest.feeSats, 0);
-  assert.equal(noDest.totalSats, 10_000);
-  assert.equal(noDest.feeTo, undefined);
-
-  const noFee = computeReceiptInvoice({ amountSats: 10_000, paymentTo: 'a@x.com' });
-  assert.equal(noFee.feeSats, 0);
+  // protocol default applies even without explicit terms
+  const implicit = computeReceiptInvoice({ amountSats: 10_000, paymentTo: 'a@x.com' });
+  assert.equal(implicit.feeSats, 100);
+  assert.equal(implicit.totalSats, 10_100);
+  assert.equal(typeof implicit.feeTo, 'string');
 });

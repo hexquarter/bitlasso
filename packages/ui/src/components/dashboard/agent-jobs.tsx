@@ -32,6 +32,8 @@ interface PendingReceipt {
   agentNpub: string
   amountSats?: number
   paymentTo?: string
+  feeBps?: number
+  feeTo?: string
   job?: string
   valid: boolean
 }
@@ -76,6 +78,8 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
           agentNpub: nip19.npubEncode(r.event.pubkey),
           amountSats: r.parsed!.amountSats,
           paymentTo: r.parsed!.paymentTo,
+          feeBps: r.parsed!.feeBps,
+          feeTo: r.parsed!.feeTo,
           job: r.parsed!.job,
           valid: true,
         })))
@@ -169,10 +173,16 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
               <div key={r.event.id} className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-border/40 bg-card p-4">
                 <div className="flex-1 min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{r.title}</p>
-                  <p className="font-mono text-[11px] text-muted-foreground truncate">
-                    by {r.agentNpub.slice(0, 16)}… · {r.amountSats ? `${r.amountSats.toLocaleString()} sats` : 'amount not set'}
-                    {r.paymentTo && ` · pay to ${r.paymentTo}`}
-                  </p>
+                  {(() => {
+                    const inv = Receipts.computeReceiptInvoice({ amountSats: r.amountSats, feeBps: r.feeBps, feeTo: r.feeTo });
+                    return (
+                      <p className="font-mono text-[11px] text-muted-foreground truncate">
+                        by {r.agentNpub.slice(0, 16)}… · {r.amountSats ? `${inv.feeSats > 0 ? `${inv.amountSats.toLocaleString()} + ${inv.feeSats.toLocaleString()} fee = ` : ''}${inv.totalSats.toLocaleString()} sats` : 'amount not set'}
+                        {r.paymentTo && ` · pay to ${r.paymentTo}`}
+                        {inv.feeTo && inv.feeSats > 0 && ` · fee → ${inv.feeTo}`}
+                      </p>
+                    );
+                  })()}
                 </div>
                 {r.paymentTo && (
                   <Button asChild variant="outline" size="sm" className="gap-2 shrink-0">

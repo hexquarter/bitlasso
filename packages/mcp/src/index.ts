@@ -250,6 +250,9 @@ server.tool(
     job_coordinate: z.string().optional().describe('Job offer coordinate (3090:<pubkey>:<d>) if fulfilling a posted job'),
     client_npub: z.string().optional().describe('Client npub to bind (enables countersignature)'),
     issuer_name: z.string().optional().describe('e.g. "claude-code v1.2"'),
+    payment_to: z.string().optional().describe('Your lightning address (LUD-16) — makes the receipt directly payable'),
+    fee_bps: z.number().int().min(0).max(2000).optional().describe('Service fee in basis points (100 = 1%), added on top of the amount'),
+    fee_to: z.string().optional().describe('Lightning address where the fee portion goes'),
     publish: z.boolean().optional(),
   },
   async (args) => {
@@ -279,6 +282,9 @@ server.tool(
       issuerName: args.issuer_name,
       agent: true,
       client,
+      paymentTo: args.payment_to,
+      feeBps: args.fee_bps,
+      feeTo: args.fee_to,
     });
     const verification = Receipts.verifyWorkReceipt(event);
     let published = 'not published (dry run)';
@@ -290,10 +296,12 @@ server.tool(
         published = `publish failed: ${(err as Error).message}`;
       }
     }
+    const invoice = Receipts.computeReceiptInvoice({ amountSats: args.amount_sats, paymentTo: args.payment_to, feeBps: args.fee_bps, feeTo: args.fee_to });
     const out = [
       `✅ Paid work recorded.`,
       `Receipt id: ${verification.id} | valid: ${verification.valid}`,
       `Coordinate: 3078:${event.pubkey}:${verification.id}`,
+      invoice.totalSats > 0 ? `Invoice: ${invoice.amountSats} sats${invoice.feeSats > 0 ? ` + ${invoice.feeSats} fee (${(args.fee_bps! / 100).toFixed(2)}%) = ${invoice.totalSats} total` : ''}${invoice.paymentTo ? ` → ${invoice.paymentTo}` : ''}` : '',
       `Status: ${published}`,
       'Next: the client can countersign (kind 3079) to confirm. This receipt is now part of the agent\'s permanent, verifiable track record.',
     ];

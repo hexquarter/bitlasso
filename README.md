@@ -39,6 +39,21 @@ Add to your MCP client config. The agent gets the full loop:
 - `publish_job_offer` / `list_open_jobs` — bitcoin-budgeted job offers (kind 3090) agents can discover and fulfill
 - `fetch_work_receipts` / `verify_work_receipt` / `identity` — reputation and verification
 
+### Fees on payable receipts
+
+Receipts and job payments support an optional service fee, embedded in the
+event itself: `fee_bps` (basis points, 100 = 1%) + `fee_to` (lightning address
+where the fee goes). The invoice math is in the library:
+
+```ts
+import { computeReceiptInvoice } from '@bitlasso/receipts';
+computeReceiptInvoice({ amountSats: 10_000, feeBps: 100, feeTo: 'fees@…' });
+// { amountSats: 10000, feeSats: 100, totalSats: 10100, ... }
+```
+
+Fees are set by the issuer (default 1% in the app, configurable via
+`VITE_BITLASSO_FEE_ADDRESS` / `VITE_FEE_BPS`) — no platform cut is forced.
+
 ### Use it from code
 
 ```sh

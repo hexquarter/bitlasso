@@ -119,3 +119,19 @@ test('job offer + fulfilled receipt round trip', () => {
 test('default relays are wss endpoints', () => {
   for (const r of DEFAULT_RELAYS) assert.ok(r.startsWith('wss://'), r);
 });
+
+test('fee math: total = amount + fee, fee only when destination set', async () => {
+  const { computeReceiptInvoice } = await import('../src/index.js');
+  const withFee = computeReceiptInvoice({ amountSats: 10_000, paymentTo: 'a@x.com', feeBps: 100, feeTo: 'fees@x.com' });
+  assert.equal(withFee.feeSats, 100);
+  assert.equal(withFee.totalSats, 10_100);
+  assert.equal(withFee.feeTo, 'fees@x.com');
+
+  const noDest = computeReceiptInvoice({ amountSats: 10_000, feeBps: 100 });
+  assert.equal(noDest.feeSats, 0);
+  assert.equal(noDest.totalSats, 10_000);
+  assert.equal(noDest.feeTo, undefined);
+
+  const noFee = computeReceiptInvoice({ amountSats: 10_000, paymentTo: 'a@x.com' });
+  assert.equal(noFee.feeSats, 0);
+});

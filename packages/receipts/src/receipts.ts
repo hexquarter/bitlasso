@@ -71,6 +71,8 @@ export function buildReceiptTags(data: WorkReceiptData): string[][] {
   if (data.tags?.length) for (const t of data.tags) tags.push(['t', t]);
   if (data.job) tags.push(['job', data.job]);
   if (data.paymentTo) tags.push(['payment_to', data.paymentTo]);
+  if (data.feeBps !== undefined) tags.push(['fee_bps', String(data.feeBps)]);
+  if (data.feeTo) tags.push(['fee_to', data.feeTo]);
   tags.push(['fingerprint', contentFingerprint(data)]);
   return tags;
 }
@@ -235,6 +237,8 @@ export function parseWorkReceipt(event: NostrEvent): ParsedReceipt | null {
     client: tagValue(event, 'client'),
     job: tagValue(event, 'job'),
     paymentTo: tagValue(event, 'payment_to'),
+    feeBps: tagValues(event, 'fee_bps')[0] !== undefined ? Number(tagValue(event, 'fee_bps')) : undefined,
+    feeTo: tagValue(event, 'fee_to'),
     coordinate: `3078:${event.pubkey}:${d}`,
   };
 }

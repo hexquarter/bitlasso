@@ -46,6 +46,10 @@ export interface WorkReceiptData {
   job?: string;
   /** Payee's lightning address (LUD-16) — makes the receipt directly payable */
   paymentTo?: string;
+  /** Service fee in basis points (100 = 1%), added on top of amount when paying */
+  feeBps?: number;
+  /** Lightning address where the fee portion goes */
+  feeTo?: string;
   /** Explicit d-tag value; a random one is generated if omitted */
   id?: string;
   /** Creation time (seconds); defaults to now */
@@ -73,6 +77,10 @@ export interface ParsedReceipt {
   job?: string;
   /** Payee lightning address (LUD-16) — the receipt is directly payable */
   paymentTo?: string;
+  /** Service fee in basis points (100 = 1%) */
+  feeBps?: number;
+  /** Lightning address where the fee portion goes */
+  feeTo?: string;
   /** Addressable event coordinate a/npub form: `3078:<pubkey>:<d>` */
   coordinate: string;
 }

@@ -11,7 +11,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: read
+  actions: write
 
 concurrency:
   group: "pages"
@@ -44,6 +44,14 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Delete stale pages artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=100" --jq '.artifacts[].id' 2>/dev/null); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" || true
+          done
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

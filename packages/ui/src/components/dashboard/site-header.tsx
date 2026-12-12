@@ -1,4 +1,4 @@
-import { IconDashboard, IconSettings2, type Icon } from "@tabler/icons-react"
+import { IconDashboard, IconReceipt2, IconRobot, IconChartBar, IconWallet, IconSettings2, type Icon } from "@tabler/icons-react"
 import { Link, useLocation, useNavigate } from "react-router"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -36,10 +36,30 @@ export function SiteHeader() {
 
   const [menuItems, setMenuItems] = useState<NavItemType[]>([
     {
-      title: 'Dashboard',
+      title: 'Overview',
       url: '/app/dashboard',
       selected: true,
       icon: IconDashboard
+    },
+    {
+      title: 'Receipts',
+      url: '/app/receipts',
+      icon: IconReceipt2
+    },
+    {
+      title: 'Agent jobs',
+      url: '/app/agent-jobs',
+      icon: IconRobot
+    },
+    {
+      title: 'Reputation',
+      url: '/app/reputation',
+      icon: IconChartBar
+    },
+    {
+      title: 'Wallet',
+      url: '/app/wallet',
+      icon: IconWallet
     },
     {
       title: 'Settings',

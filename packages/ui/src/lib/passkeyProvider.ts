@@ -151,12 +151,19 @@ class BrowserPasskeyPrfProvider implements PasskeyPrfProvider {
   /**
    * Derive a 32-byte seed from passkey PRF with the given salt.
    * Expects a passkey to already exist (via createPasskey or previous session).
-   * Triggers exactly 1 WebAuthn prompt.
    *
-   * Called by the SDK for listLabels, saveLabel, and getWallet operations.
+   * Caches results for a short TTL: the SDK calls derivePrfSeed repeatedly
+   * (listLabels → saveLabel → getWallet) for the same label within a few
+   * seconds. Without the cache each call triggers a browser prompt; with it
+   * the user authenticates once.
    */
   async derivePrfSeed(salt: string): Promise<Uint8Array> {
+    const cached = prfCache.get(salt);
+    if (cached && Date.now() - cached.at < PRF_CACHE_TTL_MS) {
+      return cached.seed;
+    }
     const seed = await evaluatePrf(this.config.rpId, salt);
+    prfCache.set(salt, { seed, at: Date.now() });
     this.onAuthComplete?.();
     return seed;
   }
@@ -164,6 +171,10 @@ class BrowserPasskeyPrfProvider implements PasskeyPrfProvider {
 
 // Singleton instance for production use
 export const passkeyPrfProvider = new BrowserPasskeyPrfProvider();
+
+/** Short-TTL PRF cache: collapses consecutive WebAuthn prompts into one. */
+const PRF_CACHE_TTL_MS = 60_000;
+const prfCache = new Map<string, { seed: Uint8Array; at: number }>();
 
 // Export class & types for testing
 export { BrowserPasskeyPrfProvider };

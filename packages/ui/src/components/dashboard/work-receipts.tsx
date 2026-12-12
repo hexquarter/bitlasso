@@ -102,6 +102,8 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
         agent: isAgent,
         client,
         paymentTo,
+        feeBps: Receipts.DEFAULT_FEE_BPS,        // BitLasso usage fee (1%), applied automatically
+        feeTo: (import.meta.env.VITE_BITLASSO_FEE_ADDRESS as string | undefined) || Receipts.PROTOCOL_FEE_ADDRESS,
       })
       const signed = await wallet.nostrConnection.sign(draft)
       const publishedTo = await Receipts.publishEvent(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])
@@ -186,6 +188,9 @@ export const WorkReceiptsPanel: React.FC<Props> = ({ wallet }) => {
           </div>
           <p className="text-xs text-muted-foreground">
             <span className="text-primary font-medium">Automated:</span> receipts are issued automatically when a payment request settles, and agents issue their own via <code className="font-mono text-[11px]">bitlasso-mcp</code> — <code className="font-mono text-[11px]">record_paid_work</code> closes the loop in one call.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Payable receipts include the BitLasso usage fee ({(Receipts.DEFAULT_FEE_BPS / 100).toFixed(0)}%): the payer sends <span className="font-medium text-foreground">amount + fee</span> — you receive the amount, the fee keeps the protocol running.
           </p>
         </div>
 

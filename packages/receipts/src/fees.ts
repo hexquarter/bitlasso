@@ -1,3 +1,12 @@
+/** Default BitLasso usage fee applied to payable receipts (basis points): 1%. */
+export const DEFAULT_FEE_BPS = 100;
+
+/**
+ * Protocol fee destination (lightning address). Deployments can override it
+ * at the call site (e.g. from env) — it must point at a live LNURL-pay endpoint.
+ */
+export const PROTOCOL_FEE_ADDRESS = 'fees@bitlasso.xyz';
+
 /**
  * Fee / invoice math for payable receipts.
  *

@@ -1,122 +1,81 @@
-import { Footer } from "@/components/landing/footer"
-import { Navbar } from "@/components/landing/navbar"
+import { Navbar } from '@/components/landing/navbar.tsx'
+import { Footer } from '@/components/landing/footer.tsx'
 
 export const PrivacyPage = () => {
     return (
         <main className="min-h-screen">
             <Navbar />
-            <section className="relative min-h-[100svh] overflow-hidden">
-                {/* Background accent line */}
-                <div className="pointer-events-none absolute inset-y-0 left-[calc(50%-0.5px)] w-px bg-border/30" />
+            <section className="px-4 sm:px-10 lg:px-16 pt-32 pb-20">
+                <div className="mx-auto max-w-3xl flex flex-col gap-8">
+                    <div>
+                        <h1 className="font-serif text-4xl md:text-5xl tracking-tight text-foreground">Privacy Policy</h1>
+                        <p className="mt-2 text-sm text-muted-foreground">Effective December 2026 · bitlasso.xyz</p>
+                    </div>
 
-                <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-[90rem] flex-col px-6 pt-28 pb-16 sm:px-10 lg:px-16">
+                    <div className="flex flex-col gap-6 text-[15px] leading-[1.8] text-muted-foreground">
+                        <p>
+                            BitLasso is built to collect as little as possible. This policy explains what the Service touches — and, just as importantly, what it does not.
+                        </p>
 
-                    {/* Center - Main headline */}
-                    <div className="animate-fade-up opacity-0 delay-100 my-auto flex flex-col items-start mt-10 gap-10">
-                        <h1 className="max-w-5xl font-serif text-6xl font-normal leading-[0.95] tracking-[-0.02em] text-foreground">
-                            Privacy Policy
-                        </h1>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">1. Our commitment to privacy</h2>
-                            <p className="text-muted-foreground">
-                                BitLasso is designed from the ground up to respect your privacy. We do not collect, store, or process any personal information about you.
-                                <br />There is no account registration, no email address, no name, and no identity tied to your use of the Service.
-                                <br />Access to the platform is entirely wallet-based.
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">1. What we do not collect</h2>
+                            <p>
+                                We never receive your secret phrase, passkey material, private keys, or wallet balances. We do not custody funds. We do not require your name, address, or identity documents. There is no BitLasso account.
                             </p>
-                            <p className="text-muted-foreground">This Policy explains what data flows may occur when using the Service, specifically through third-party components we rely on, and what you should know about them.</p>
-                        </article>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">2. Data we collect</h2>
-                            <p className="text-muted-foreground">BitLasso does not collect any personal data. Specifically:</p>
-                            <ul className="text-muted-foreground list-disc ml-10">
-                                <li>We do not collect names, email addresses, or any contact information</li>
-                                <li>We do not require account registration of any kind</li>
-                                <li>We do not use tracking pixels, fingerprinting, or behavioral analytics</li>
-                                <li>We do not store IP addresses or device identifiers on our systems</li>
-                                <li>We do not use advertising networks or sell data to third parties</li>
-                            </ul>
-                        </article>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">3. Third-party SDKs and services</h2>
-                            <p className="text-muted-foreground">
-                                BitLasso integrates third-party components to deliver its core functionality. <br />
-                                These third parties may independently collect certain technical data — such as IP addresses or connection metadata — as a byproduct of providing their services.
-                                <br />We do not control, access, or receive this data.
-                            </p>
+                        </div>
 
-                            <section className="flex flex-col gap-2">
-                                <h2 className="font-serif text-xl">3.1 Breez SDK</h2>
-                                <p className="text-muted-foreground">
-                                    BitLasso uses the Breez SDK to facilitate Bitcoin Lightning functionality.
-                                    <br />When the Breez SDK establishes a connection to Breez infrastructure, certain connection-level data (such as your IP address) may be visible to Breez's servers as a technical byproduct of standard internet communication.
-                                    <br />BitLasso does not receive or store this information.
-                                </p>
-                                <p className="text-muted-foreground">For details on how Breez handles data, please refer to Breez's own privacy policy at: <a className="text-primary" href="https://breez.technology" target="_blank">https://breez.technology</a></p>
-                            </section>
-                            <section className="flex flex-col gap-2">
-                                <h2 className="font-serif text-xl">3.2 Spark SDK</h2>
-                                <p className="text-muted-foreground">
-                                    BitLasso uses the Breez SDK to facilitate Bitcoin Lightning functionality.
-                                    <br />When the Breez SDK establishes a connection to Breez infrastructure, certain connection-level data (such as your IP address) may be visible to Breez's servers as a technical byproduct of standard internet communication.
-                                    <br />BitLasso does not receive or store this information.
-                                </p>
-                                <p className="text-muted-foreground">For details on how Spark handles data, please refer to Spark's documentation and privacy terms at <a className="text-primary" href="https://www.spark.money/" target="_blank">https://www.spark.money</a></p>
-                            </section>
-                            <section className="flex flex-col gap-2">
-                                <h2 className="font-serif text-xl">3.3 Nostr protocol</h2>
-                                <p className="text-muted-foreground">
-                                    Payment metadata (such as payment request identifiers and amounts) may be published to the Nostr protocol as part of the Service's data layer.
-                                    <br />Nostr is a public, decentralized protocol — information published to it is publicly visible and cannot be deleted or modified retroactively.
-                                    <br />No personal information is included in data published to Nostr by BitLasso.
-                                </p>
-                            </section>
-                            <section className="flex flex-col gap-2">
-                                <h2 className="font-serif text-xl">3.4 Bitcoin blockchain</h2>
-                                <p className="text-muted-foreground">
-                                    Bitcoin transactions are recorded on a public, immutable blockchain.
-                                    <br />Any on-chain payment activity is publicly visible by the nature of the network.
-                                    <br />BitLasso has no ability to modify or remove data from the Bitcoin blockchain.
-                                </p>
-                            </section>
-                        </article>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">5. Cookies and Local Storage</h2>
-                            <p className="text-muted-foreground">
-                                BitLasso does not use cookies for tracking or analytics purposes.
-                                <br />Any data stored locally on your device (such as wallet state) remains on your device and is not transmitted to BitLasso.
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">2. What is public by design</h2>
+                            <p>
+                                Work receipts, countersignatures, and job offers are <span className="text-foreground font-medium">signed Nostr events published to public relays</span>. Anyone can read them, including your receipt history, the amounts, and the pubkeys involved. This publicity is a core feature (verifiability), not an accident. Do not put information into receipts that you would not want to be public.
                             </p>
-                        </article>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">6. Children's privacy</h2>
-                            <p className="text-muted-foreground">
-                                The Service is not directed to individuals under the age of 18. 
-                                <br />Because we collect no personal data, no information about minors is collected through our platform.
+                        </div>
+
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">3. What the app stores locally</h2>
+                            <p>
+                                Your secret phrase (encrypted at rest where supported) and wallet metadata are stored in your browser's local storage on your device only. Clearing your browser storage removes them — back up your secret phrase first.
                             </p>
-                        </article>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">7. Changes to this policy</h2>
-                            <p className="text-muted-foreground">
-                                We may update this Privacy Policy from time to time to reflect changes in our practices or third-party integrations. 
-                                <br />Updates will be posted at https://bitlasso.xyz with a revised effective date. 
-                                <br />We encourage you to review this policy periodically.</p>
-                        </article>
-                        <article className="flex flex-col gap-2">
-                            <h2 className="font-serif text-2xl">8. Contact</h2>
-                            <p className="text-muted-foreground">If you have any questions about this Privacy Policy or our approach to privacy, you can reach us at: <a className="text-primary" href="mailto:bitlasso@hexquarter.com">bitlasso@hexquarter.com</a></p>
-                        </article>
+                        </div>
+
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">4. Analytics</h2>
+                            <p>
+                                The app uses PostHog to understand product usage (e.g. which features are used, funnel drop-off). Analytics identifiers are not your private keys and are not linked to your bitcoin funds by us. You can block analytics with any standard tracker blocker without losing functionality.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">5. Third parties</h2>
+                            <p>
+                                Using BitLasso involves third-party infrastructure that operates under their own policies: Nostr relays (store your published events), Spark/Lightning infrastructure (wallet and payment processing), and blockchain explorers (public bitcoin data). We do not send them anything beyond what your signed events and wallet operations require.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">6. Notifications & email</h2>
+                            <p>
+                                If you configure email, npub, or webhook notifications, the destination you enter is stored in your settings event (a signed Nostr event on relays) and used only to deliver settlement/receipt notifications you request.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">7. Changes</h2>
+                            <p>
+                                Updates will be posted at https://bitlasso.xyz with a revised effective date.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h2 className="font-serif text-2xl text-foreground mb-2">8. Contact</h2>
+                            <p>
+                                Questions: <a className="text-primary hover:underline" href="mailto:bitlasso@hexquarter.com">bitlasso@hexquarter.com</a>.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </section>
-            {/* <HeroSection />
-              <ProblemSection />
-              <HowItWorksSection />
-              <WhyBitcoinSection />
-              <OperationalSection />
-              <DecentralizationSection />
-              <SelfCustodySection />
-              <PricingSection />
-              <CtaSection /> */}
             <Footer />
-        </main >
+        </main>
     )
 }

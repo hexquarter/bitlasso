@@ -251,8 +251,8 @@ server.tool(
     client_npub: z.string().optional().describe('Client npub to bind (enables countersignature)'),
     issuer_name: z.string().optional().describe('e.g. "claude-code v1.2"'),
     payment_to: z.string().optional().describe('Your lightning address (LUD-16) — makes the receipt directly payable'),
-    fee_bps: z.number().int().min(0).max(2000).optional().describe('Service fee in basis points (100 = 1%), added on top of the amount'),
-    fee_to: z.string().optional().describe('Lightning address where the fee portion goes'),
+    fee_bps: z.number().int().min(0).max(2000).optional().describe('Override the BitLasso usage fee (default 100 bps = 1%, automatic)'),
+    fee_to: z.string().optional().describe('Override the fee destination (default: BitLasso protocol address)'),
     publish: z.boolean().optional(),
   },
   async (args) => {
@@ -283,8 +283,8 @@ server.tool(
       agent: true,
       client,
       paymentTo: args.payment_to,
-      feeBps: args.fee_bps,
-      feeTo: args.fee_to,
+      feeBps: args.fee_bps ?? Receipts.DEFAULT_FEE_BPS,
+      feeTo: args.fee_to ?? process.env.BITLASSO_FEE_ADDRESS ?? Receipts.PROTOCOL_FEE_ADDRESS,
     });
     const verification = Receipts.verifyWorkReceipt(event);
     let published = 'not published (dry run)';

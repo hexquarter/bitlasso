@@ -2,7 +2,7 @@
 import {
     createPasskey,
     getWallet,
-    listLabels,
+    isPrfAvailable,
     saveLabel,
     setPasskeyMode,
 } from '@/lib/passkey';
@@ -72,26 +72,31 @@ const PasskeyPage: React.FC<PasskeyPageProps> = ({
     // Effects — auto-triggered phases
     // ============================================
 
-    // On mount: detect passkey by trying listLabels() (WebAuthn get).
+    // On mount: silently check whether a PRF-capable authenticator exists.
+    // No WebAuthn prompt here — the user is only prompted once, when we
+    // actually need to derive the wallet.
     useEffect(() => {
         if (phase !== 'detecting') return;
         let cancelled = false;
 
         const run = async () => {
             try {
-                const found = await listLabels();
+                const available = await isPrfAvailable();
                 if (cancelled) return;
 
-                // Passkey exists → returning user
-                if (found.length === 0) {
-                    // Passkey exists but no labels on relays → auto-create "Default"
-                    // and skip the picker. Mirrors the new-passkey path.
-                    setPhase('new-storing');
-                } else {
-                    setPhase('connecting');
+                if (!available) {
+                    setPhase('review');   // new user / unsupported device
+                    return;
                 }
+
+                // A PRF authenticator exists. We don't know whether a BitLasso
+                // label is stored on relays without prompting, so try the
+                // cheapest path first: connect with the default label
+                // (1 WebAuthn prompt). If no label exists on the relays, we
+                // fall back to the new-user flow.
+                setPhase('connecting');
             } catch (e) {
-                console.log('No passkey detected with listLabels():', e);
+                console.log('PRF availability check failed:', e);
                 if (cancelled) return;
                 setPhase('review');
             }
@@ -159,17 +164,18 @@ const PasskeyPage: React.FC<PasskeyPageProps> = ({
         const run = async () => {
             try {
                 const w = await getWallet(connectLabel);
-
                 console.log('Derived wallet from passkey with getWallet()');
                 if (cancelled) return;
 
-                // Remember label locally
                 setPasskeyMode(connectLabel);
-
                 onWalletRestoredRef.current(w.seed, w.label);
             } catch (e) {
                 if (cancelled) return;
-                setError('Failed to connect');
+                // No label stored on the relays yet → new user: register the
+                // passkey label, then retry connecting. Falls through to the
+                // new-user flow without extra prompts for the user to parse.
+                console.log('Connect failed (likely no label yet):', e);
+                setPhase('creating');
             }
         };
 
@@ -228,12 +234,13 @@ const PasskeyPage: React.FC<PasskeyPageProps> = ({
     const renderCreating = () => (
         <>
             <div className="flex flex-col gap-10">
-                <h1 className="w-full font-serif text-4xl font-normal text-primary">Creating <span className="text-foreground">passkey.</span></h1>
-                <p className="text-muted-foreground">Please follow the prompts in your browser to create a new passkey.</p>
+                <h1 className="w-full font-serif text-4xl font-normal text-primary">Setting up <span className="text-foreground">your passkey.</span></h1>
+                <p className="text-muted-foreground">
+                    {phase === 'creating'
+                        ? 'Follow the prompt in your browser to create the passkey — you will only be asked once.'
+                        : 'Saving your wallet label to Nostr relays…'}
+                </p>
             </div>
-
-            {phase === 'creating' && <p className="text-spark-text-secondary text-sm">A passkey is creating on your device...</p>}
-            {phase === 'new-storing' && <p className="text-spark-text-secondary text-sm">Saving metadata retrieval to Nostr relays...</p>}
             <Spinner />
         </>
     );
@@ -242,7 +249,7 @@ const PasskeyPage: React.FC<PasskeyPageProps> = ({
         <>
             <div className="flex flex-col gap-10">
                 <h1 className="w-full font-serif text-4xl font-normal text-primary">Connecting <span className="text-foreground">passkey.</span></h1>
-                <p className="text-muted-foreground">The wallet is being initialized...</p>
+                <p className="text-muted-foreground">Authenticating with your passkey — this is the only prompt you will see.</p>
             </div>
             <Spinner />
         </>
@@ -282,7 +289,7 @@ const PasskeyPage: React.FC<PasskeyPageProps> = ({
                     <Button onClick={() => {
                         setError(null);
                         setPhase('creating');
-                    }} >I understand</Button>
+                    }} >Create passkey & continue</Button>
                 </div>
             );
         }

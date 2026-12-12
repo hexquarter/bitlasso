@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react"
 import { TermsPage } from "./pages/landing/TermsPage"
 import { PrivacyPage } from "./pages/landing/PrivacyPage"
 import { DeveloperPage } from "./pages/landing/DeveloperPage"
+import { ReputationPage } from "./pages/landing/ReputationPage"
 
 function ScrollToAnchor() {
     const location = useLocation();
@@ -39,6 +40,7 @@ export const Root = () => {
             <Routes>
                 <Route path='/' Component={HomePage} />
                 <Route path='/developers' Component={DeveloperPage} />
+                <Route path='/reputation' Component={ReputationPage} />
                 <Route path='/terms' Component={TermsPage} />
                 <Route path='/privacy' Component={PrivacyPage} />
                 <Route path='/app/*' element={

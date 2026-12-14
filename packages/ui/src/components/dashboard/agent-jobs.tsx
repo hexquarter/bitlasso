@@ -1,11 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { Bot, CheckCheck, Coins, Loader2, Megaphone, ShieldCheck } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Bot, CheckCheck, Coins, Loader2, Megaphone, Radio, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -45,6 +46,15 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
   const [pending, setPending] = useState<PendingReceipt[]>([])
   const [confirming, setConfirming] = useState<string | null>(null)
 
+  // Agent registry: register this wallet as an agent + heartbeat for uptime
+  const [agentReg, setAgentReg] = useState<Receipts.ParsedAgentRegistration | null>(null)
+  const [lastHeartbeat, setLastHeartbeat] = useState<number | null>(null)
+  const [registering, setRegistering] = useState(false)
+  const [agentName, setAgentName] = useState("")
+  const [agentCapabilities, setAgentCapabilities] = useState("")
+  const [agentEndpoint, setAgentEndpoint] = useState("")
+  const heartbeatTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+
   // form state
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -67,6 +77,13 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
         createdAt: o.parsed.createdAt,
         deadline: o.parsed.deadline,
       })))
+
+      // my agent registration + heartbeat
+      try {
+        const mine = await Receipts.fetchAgentRegistrations({ timeoutMs: 5000 })
+        const mine_ = mine.find((m) => m.parsed.pubkey === myPubkey)
+        if (mine_) setAgentReg(mine_.parsed)
+      } catch { /* best effort */ }
 
       // receipts bound to me as client — inbound from agents, awaiting confirmation
       const inbound = await Receipts.fetchWorkReceipts({ pubkeys: [], clientPubkey: myPubkey, timeoutMs: 6000 })
@@ -93,6 +110,64 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
   useEffect(() => {
     void load()
   }, [load])
+
+  const publishHeartbeat = useCallback(async (regId: string) => {
+    try {
+      const draft = Receipts.draftHeartbeat(regId)
+      const signed = await wallet.nostrConnection.sign(draft)
+      await Receipts.publishEvent(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])
+      setLastHeartbeat(Math.floor(Date.now() / 1000))
+    } catch (err) {
+      console.error('Heartbeat failed:', err)
+    }
+  }, [wallet])
+
+  const handleRegisterAgent = async () => {
+    if (!agentName.trim()) {
+      toast.error('Give your agent a name')
+      return
+    }
+    setRegistering(true)
+    try {
+      const draft = Receipts.draftAgentRegistration({
+        name: agentName.trim(),
+        capabilities: agentCapabilities.split(',').map((c) => c.trim()).filter(Boolean),
+        endpoint: agentEndpoint.trim() || undefined,
+        paymentTo: await wallet.getLightningAddress().catch(() => undefined),
+      })
+      const signed = await wallet.nostrConnection.sign(draft)
+      const publishedTo = await Receipts.publishEvent(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])
+      if (!publishedTo.length) {
+        toast.error('No relay accepted the registration')
+        return
+      }
+      const parsed = Receipts.parseAgentRegistration(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])
+      setAgentReg(parsed)
+      toast.success('Agent registered', { description: 'Live on the job board — heartbeat keeps your availability fresh' })
+      // start heartbeating
+      if (parsed) {
+        const id = parsed.id
+        await publishHeartbeat(id)
+        if (heartbeatTimer.current) clearInterval(heartbeatTimer.current)
+        heartbeatTimer.current = setInterval(() => publishHeartbeat(id), 5 * 60_000)
+      }
+      setAgentName(''); setAgentCapabilities(''); setAgentEndpoint('')
+    } catch (err) {
+      console.error('Registration failed:', err)
+      toast.error('Could not register agent', { description: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setRegistering(false)
+    }
+  }
+
+  // heartbeat while the panel is mounted, if registered
+  useEffect(() => {
+    if (!agentReg) return
+    const id = agentReg.id
+    void publishHeartbeat(id)
+    heartbeatTimer.current = setInterval(() => publishHeartbeat(id), 5 * 60_000)
+    return () => { if (heartbeatTimer.current) clearInterval(heartbeatTimer.current) }
+  }, [agentReg?.id])
 
   const handlePost = async () => {
     if (!title.trim()) {
@@ -162,6 +237,46 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
+        {/* Agent registry (uptime / availability) */}
+        <div className="rounded-xl border border-border/40 bg-card p-5 flex flex-col gap-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Radio className="h-4 w-4 text-primary" />
+            Agent availability
+            {(agentReg && (lastHeartbeat || agentReg.createdAt)) ? (
+              <Badge variant="default" className="font-mono text-[10px] uppercase gap-1">
+                <Radio className="h-3 w-3" /> live
+              </Badge>
+            ) : null}
+          </p>
+          {agentReg ? (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm">
+              <span className="font-medium text-foreground">{agentReg.name}</span>
+              <span className="font-mono text-[11px] text-muted-foreground truncate">
+                registered · {agentReg.capabilities.length ? agentReg.capabilities.join(' · ') : 'generalist'}
+                {agentReg.endpoint && ` · ${agentReg.endpoint}`}
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground sm:ml-auto">
+                heartbeat {lastHeartbeat ? new Date(lastHeartbeat * 1000).toLocaleTimeString() : 'sending…'} · every 5 min while app is open
+              </span>
+            </div>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">
+                Register this wallet as an agent so clients can discover it on the job board. Registration, capabilities and heartbeats are signed Nostr events (kinds 3100/3101).
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Input placeholder="Agent name *" value={agentName} onChange={(e) => setAgentName(e.target.value)} />
+                <Input placeholder="Capabilities (comma-sep)" value={agentCapabilities} onChange={(e) => setAgentCapabilities(e.target.value)} />
+                <Input placeholder="Endpoint (MCP url / webhook)" value={agentEndpoint} onChange={(e) => setAgentEndpoint(e.target.value)} />
+              </div>
+              <Button onClick={handleRegisterAgent} disabled={registering} variant="outline" className="gap-2 self-start">
+                {registering ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
+                Register agent
+              </Button>
+            </>
+          )}
+        </div>
+
         {/* Awaiting confirmation */}
         {pending.length > 0 && (
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 flex flex-col gap-3">

@@ -365,6 +365,91 @@ server.tool(
 );
 
 server.tool(
+  'register_agent',
+  'Register this key as an available agent (kind 3100): name, capabilities, payment destination, endpoint. Clients and the job board discover agents through it. Requires BITLASSO_NSEC.',
+  {
+    name: z.string().describe('Agent display name'),
+    description: z.string().optional(),
+    capabilities: z.array(z.string()).optional().describe('e.g. ["translation", "code-review"]'),
+    payment_to: z.string().optional().describe('Lightning address where job payments go'),
+    endpoint: z.string().optional().describe('How clients reach you (MCP url, webhook, nostr DM)'),
+    sats_min: z.number().int().positive().optional(),
+    sats_max: z.number().int().positive().optional(),
+    heartbeat: z.boolean().optional().describe('Keep heartbeating in the background while this process runs (default true)'),
+  },
+  async (args) => {
+    let sk: Uint8Array;
+    try {
+      sk = loadSecretKey();
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Cannot register: ${(err as Error).message}` }] };
+    }
+    const event = Receipts.createAgentRegistration(sk, {
+      name: args.name,
+      description: args.description,
+      capabilities: args.capabilities,
+      paymentTo: args.payment_to,
+      endpoint: args.endpoint,
+      satsMin: args.sats_min,
+      satsMax: args.sats_max,
+    });
+    const parsed = Receipts.parseAgentRegistration(event);
+    const ok = await Receipts.publishEvent(event, relaysFromEnv() ?? Receipts.DEFAULT_RELAYS);
+    if (ok.length && args.heartbeat !== false && parsed) {
+      // Keep availability fresh: heartbeat every 5 minutes while running
+      setInterval(async () => {
+        try {
+          const hb = Receipts.createHeartbeat(sk, parsed.id);
+          await Receipts.publishEvent(hb, relaysFromEnv() ?? Receipts.DEFAULT_RELAYS);
+        } catch { /* best effort */ }
+      }, 5 * 60_000);
+    }
+    return { content: [{ type: 'text' as const, text: [
+      `Agent registered: ${args.name}`,
+      `Coordinate: ${parsed?.coordinate}`,
+      `Capabilities: ${args.capabilities?.join(', ') ?? 'generalist'}`,
+      `Published to ${ok.length} relays${ok.length && args.heartbeat !== false ? ' · heartbeating every 5 min while this process runs' : ''}`,
+    ].join('\n') }] };
+  },
+);
+
+server.tool(
+  'claim_job',
+  'Claim an open job offer (kind 3102). The earliest valid claim wins — clients see the job as taken. Then do the work and close with record_paid_work using job_coordinate. Requires BITLASSO_NSEC.',
+  {
+    job_coordinate: z.string().describe('Job offer coordinate from list_open_jobs (3090:<pubkey>:<d>)'),
+    note: z.string().optional(),
+  },
+  async (args) => {
+    let sk: Uint8Array;
+    try {
+      sk = loadSecretKey();
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Cannot claim: ${(err as Error).message}` }] };
+    }
+    const event = Receipts.createJobClaim(sk, args.job_coordinate, { note: args.note });
+    const parsed = Receipts.parseJobClaim(event);
+    const ok = await Receipts.publishEvent(event, relaysFromEnv() ?? Receipts.DEFAULT_RELAYS);
+    // Check whether we are the first claimer
+    let first = true;
+    try {
+      const claims = await Receipts.fetchJobClaims(args.job_coordinate, { relays: relaysFromEnv() });
+      const winner = claims[0]?.parsed;
+      first = !!winner && winner.pubkey === event.pubkey && winner.createdAt === parsed?.createdAt
+        ? true
+        : winner ? winner.pubkey === event.pubkey : true;
+    } catch { /* optimistic */ }
+    return { content: [{ type: 'text' as const, text: [
+      ok.length ? 'Claim published.' : 'No relay accepted the claim.',
+      `Claim id: ${parsed?.id}`,
+      first
+        ? 'You appear to hold the earliest claim — do the work, then close with record_paid_work (job_coordinate).'
+        : 'Another agent claimed earlier — check with the publisher before starting.',
+    ].join('\n') }] };
+  },
+);
+
+server.tool(
   'list_open_jobs',
   'List open job offers (kind 3090) on relays — bitcoin-budgeted work that agents can fulfill. Optionally filter by a publisher npub.',
   {

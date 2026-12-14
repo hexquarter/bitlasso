@@ -1,7 +1,7 @@
 import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools';
-import type { ParsedJobOffer, ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
-import { DEFAULT_RELAYS, createWorkReceipt, parseJobOffer, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
-import { JOB_OFFER_KIND, WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
+import type { ParsedAgentRegistration, ParsedJobClaim, ParsedJobOffer, ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
+import { DEFAULT_RELAYS, createWorkReceipt, parseAgentRegistration, parseJobClaim, parseJobOffer, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
+import { AGENT_HEARTBEAT_KIND, AGENT_REGISTRATION_KIND, JOB_CLAIM_KIND, JOB_OFFER_KIND, WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
 
 /** A receipt enriched with its verification status and optional countersignature. */
 export interface VerifiedReceipt {
@@ -164,6 +164,104 @@ export function subscribeJobOffers(options: {
       try { pool.close(relays); } catch { /* noop */ }
     },
   };
+}
+
+/**
+ * Fetch registered agents (kind 3100), latest registration per pubkey.
+ * Optionally enriched with their latest heartbeat (last seen / uptime signal).
+ */
+export async function fetchAgentRegistrations(options: {
+  relays?: string[];
+  withHeartbeat?: boolean;
+  limit?: number;
+  timeoutMs?: number;
+}): Promise<Array<{ event: NostrEvent; parsed: ParsedAgentRegistration; lastSeen?: number }>> {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const events = await pool.querySync(
+    relays,
+    { kinds: [AGENT_REGISTRATION_KIND], limit: options.limit ?? 100 },
+    { maxWait: options.timeoutMs ?? 4000 } as never,
+  );
+
+  // latest registration per pubkey
+  const latest = new Map<string, NostrEvent>();
+  for (const e of events) {
+    if (e.kind !== AGENT_REGISTRATION_KIND) continue;
+    const prev = latest.get(e.pubkey);
+    if (!prev || e.created_at > prev.created_at) latest.set(e.pubkey, e);
+  }
+
+  let heartbeats = new Map<string, number>();
+  if (options.withHeartbeat) {
+    try {
+      const hb = await pool.querySync(
+        relays,
+        { kinds: [AGENT_HEARTBEAT_KIND], limit: 500 },
+        { maxWait: options.timeoutMs ?? 4000 } as never,
+      );
+      for (const e of hb) {
+        if (e.kind !== AGENT_HEARTBEAT_KIND) continue;
+        const prev = heartbeats.get(e.pubkey);
+        if (prev === undefined || e.created_at > prev) heartbeats.set(e.pubkey, e.created_at);
+      }
+    } catch { /* best effort */ }
+  }
+
+  try { pool.close(relays); } catch { /* noop */ }
+
+  return [...latest.values()]
+    .sort((a, b) => b.created_at - a.created_at)
+    .flatMap((event) => {
+      const parsed = parseAgentRegistration(event);
+      if (!parsed) return [];
+      const lastSeen = options.withHeartbeat ? heartbeats.get(event.pubkey) : undefined;
+      return [{ event, parsed, lastSeen }];
+    });
+}
+
+/**
+ * Fetch claims (kind 3102) for one job offer, earliest first.
+ * The first valid claim wins the job.
+ */
+export async function fetchJobClaims(jobCoordinate: string, options: {
+  relays?: string[];
+  timeoutMs?: number;
+}): Promise<Array<{ event: NostrEvent; parsed: ParsedJobClaim }>> {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const events = await pool.querySync(
+    relays,
+    { kinds: [JOB_CLAIM_KIND], '#job': [jobCoordinate], limit: 50 },
+    { maxWait: options.timeoutMs ?? 4000 } as never,
+  );
+  try { pool.close(relays); } catch { /* noop */ }
+  return [...events]
+    .sort((a, b) => a.created_at - b.created_at)
+    .map((event) => ({ event, parsed: parseJobClaim(event) }))
+    .filter((x): x is { event: NostrEvent; parsed: ParsedJobClaim } => x.parsed !== null);
+}
+
+/**
+ * Subscribe to job claims for a job offer (live "taken" notifications).
+ */
+export function subscribeJobClaims(jobCoordinate: string, options: {
+  onClaim: (claim: { event: NostrEvent; parsed: ParsedJobClaim }) => void;
+  relays?: string[];
+}): { close: () => void } {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const sub = pool.subscribeMany(
+    relays,
+    { kinds: [JOB_CLAIM_KIND], '#job': [jobCoordinate] },
+    {
+      onevent: (event) => {
+        const parsed = parseJobClaim(event);
+        if (parsed) options.onClaim({ event, parsed });
+      },
+    },
+  );
+  return { close: () => { try { pool.close(relays); } catch { /* noop */ } } };
 }
 
 /**

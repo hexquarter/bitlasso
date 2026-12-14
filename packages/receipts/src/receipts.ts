@@ -2,9 +2,14 @@ import { finalizeEvent, generateSecretKey, getEventHash, getPublicKey, verifyEve
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
 import {
+  AGENT_HEARTBEAT_KIND,
+  AGENT_REGISTRATION_KIND,
+  JOB_CLAIM_KIND,
   JOB_OFFER_KIND,
   WORK_CONFIRMATION_KIND,
   WORK_RECEIPT_KIND,
+  type ParsedAgentRegistration,
+  type ParsedJobClaim,
   type ParsedJobOffer,
   type ParsedReceipt,
   type PaymentMethod,
@@ -322,6 +327,133 @@ export function parseJobOffer(event: NostrEvent): ParsedJobOffer | null {
     deadline: tagValues(event, 'deadline')[0] !== undefined ? Number(tagValue(event, 'deadline')) : undefined,
     tags: tagValues(event, 't'),
     coordinate: `3090:${event.pubkey}:${d}`,
+  };
+}
+
+
+// ============================================================
+// Agent marketplace primitives: registration, heartbeat, claims
+// ============================================================
+
+/**
+ * Build the unsigned event template for an agent registration (kind 3100).
+ */
+export function draftAgentRegistration(data: {
+  name: string;
+  description?: string;
+  capabilities?: string[];
+  paymentTo?: string;
+  endpoint?: string;
+  satsMin?: number;
+  satsMax?: number;
+  id?: string;
+  createdAt?: number;
+}) {
+  const tags: string[][] = [
+    ['d', data.id ?? newReceiptId()],
+    ['alt', `Agent: ${data.name}`],
+  ];
+  if (data.capabilities?.length) for (const c of data.capabilities) tags.push(['t', c]);
+  if (data.paymentTo) tags.push(['payment_to', data.paymentTo]);
+  if (data.endpoint) tags.push(['endpoint', data.endpoint]);
+  if (data.satsMin !== undefined) tags.push(['sats_min', String(data.satsMin)]);
+  if (data.satsMax !== undefined) tags.push(['sats_max', String(data.satsMax)]);
+  return {
+    kind: AGENT_REGISTRATION_KIND,
+    created_at: data.createdAt ?? Math.floor(Date.now() / 1000),
+    tags,
+    content: JSON.stringify({ name: data.name, description: data.description }),
+  };
+}
+
+export function createAgentRegistration(
+  secret: Uint8Array | string,
+  data: Parameters<typeof draftAgentRegistration>[0],
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  return finalizeEvent(draftAgentRegistration(data), sk);
+}
+
+export function parseAgentRegistration(event: NostrEvent): ParsedAgentRegistration | null {
+  if (event.kind !== AGENT_REGISTRATION_KIND) return null;
+  let content: { name?: string; description?: string };
+  try { content = JSON.parse(event.content); } catch { return null; }
+  const d = tagValue(event, 'd') ?? '';
+  return {
+    id: d,
+    pubkey: event.pubkey,
+    createdAt: event.created_at,
+    name: content.name ?? '',
+    description: content.description,
+    capabilities: tagValues(event, 't'),
+    paymentTo: tagValue(event, 'payment_to'),
+    endpoint: tagValue(event, 'endpoint'),
+    satsMin: tagValues(event, 'sats_min')[0] !== undefined ? Number(tagValue(event, 'sats_min')) : undefined,
+    satsMax: tagValues(event, 'sats_max')[0] !== undefined ? Number(tagValue(event, 'sats_max')) : undefined,
+    coordinate: `3100:${event.pubkey}:${d}`,
+  };
+}
+
+/**
+ * Build the unsigned event template for an agent heartbeat (kind 3101).
+ * Republishing the same d-tag replaces the previous heartbeat, so the
+ * latest heartbeat per agent is always queryable.
+ */
+export function draftHeartbeat(registrationId: string, createdAt?: number) {
+  return {
+    kind: AGENT_HEARTBEAT_KIND,
+    created_at: createdAt ?? Math.floor(Date.now() / 1000),
+    tags: [['d', registrationId], ['alt', 'Agent heartbeat']],
+    content: '',
+  };
+}
+
+export function createHeartbeat(
+  secret: Uint8Array | string,
+  registrationId: string,
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  return finalizeEvent(draftHeartbeat(registrationId), sk);
+}
+
+/**
+ * Build the unsigned event template for a job claim (kind 3102).
+ * The d-tag is the job coordinate, so claims for a job are queryable by
+ * their d-tag; the earliest valid claim wins the job.
+ */
+export function draftJobClaim(jobCoordinate: string, options: { note?: string; createdAt?: number; id?: string } = {}) {
+  return {
+    kind: JOB_CLAIM_KIND,
+    created_at: options.createdAt ?? Math.floor(Date.now() / 1000),
+    tags: [
+      ['d', options.id ?? newReceiptId()],
+      ['job', jobCoordinate],
+      ['alt', 'Job claim'],
+      ...(options.note ? [['note', options.note] as string[]] : []),
+    ],
+    content: JSON.stringify({ job: jobCoordinate, note: options.note }),
+  };
+}
+
+export function createJobClaim(
+  secret: Uint8Array | string,
+  jobCoordinate: string,
+  options: { note?: string } = {},
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  return finalizeEvent(draftJobClaim(jobCoordinate, options), sk);
+}
+
+export function parseJobClaim(event: NostrEvent): ParsedJobClaim | null {
+  if (event.kind !== JOB_CLAIM_KIND) return null;
+  let content: { job?: string; note?: string };
+  try { content = JSON.parse(event.content); } catch { return null; }
+  return {
+    id: tagValue(event, 'd') ?? '',
+    pubkey: event.pubkey,
+    createdAt: event.created_at,
+    job: tagValue(event, 'job') ?? content.job ?? '',
+    note: content.note,
   };
 }
 

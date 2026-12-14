@@ -15,6 +15,15 @@ export const WORK_CONFIRMATION_KIND = 3079;
 /** Addressable event (NIP-33) offering a job to agents (or humans). */
 export const JOB_OFFER_KIND = 3090;
 
+/** Addressable event (NIP-33): an agent announcing itself (capabilities, endpoint, payment). */
+export const AGENT_REGISTRATION_KIND = 3100;
+
+/** Addressable event (NIP-33): periodic agent heartbeat — uptime is derived from these. */
+export const AGENT_HEARTBEAT_KIND = 3101;
+
+/** Addressable event (NIP-33): an agent claiming a job offer (first valid claim wins). */
+export const JOB_CLAIM_KIND = 3102;
+
 export type PaymentMethod = 'bolt11' | 'payment_hash' | 'spark' | 'onchain' | 'none';
 
 export interface WorkReceiptData {
@@ -104,6 +113,49 @@ export interface ParsedJobOffer {
   tags: string[];
   /** Addressable event coordinate: `3090:<pubkey>:<d>` */
   coordinate: string;
+}
+
+export interface AgentRegistrationData {
+  /** Agent display name */
+  name: string;
+  description?: string;
+  /** What the agent can do (e.g. ["translation", "code-review"]) */
+  capabilities?: string[];
+  /** Lightning address where job payments go */
+  paymentTo?: string;
+  /** How clients reach the agent (MCP url, webhook, nostr DM…) */
+  endpoint?: string;
+  /** Minimum sats the agent accepts per job */
+  satsMin?: number;
+  /** Maximum sats the agent accepts per job */
+  satsMax?: number;
+  /** Explicit d-tag; random if omitted */
+  id?: string;
+}
+
+export interface ParsedAgentRegistration {
+  id: string;
+  pubkey: string;
+  createdAt: number;
+  name: string;
+  description?: string;
+  capabilities: string[];
+  paymentTo?: string;
+  endpoint?: string;
+  satsMin?: number;
+  satsMax?: number;
+  /** Addressable coordinate: `3100:<pubkey>:<d>` */
+  coordinate: string;
+}
+
+export interface ParsedJobClaim {
+  id: string;
+  /** Pubkey of the claiming agent */
+  pubkey: string;
+  createdAt: number;
+  /** Job offer coordinate (`3090:<pubkey>:<d>`) being claimed */
+  job: string;
+  note?: string;
 }
 
 export interface ReceiptVerification {

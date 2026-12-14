@@ -1,35 +1,35 @@
-import { Bot, Code2, Repeat, Workflow } from "lucide-react"
+import { Bot, ShieldCheck, Store, Workflow } from "lucide-react"
 
 const useCases = [
     {
         icon: Bot,
-        title: "AI Agents",
+        title: "Agent developers",
         description:
-            "Enable machine-to-machine payments and usage-based access.",
+            "Ship agents that come with their own proof of delivery — close deals without a marketplace.",
     },
     {
-        icon: Code2,
-        title: "APIs",
+        icon: Store,
+        title: "Agent marketplaces",
         description:
-            "Monetize endpoints with Lightning-native payment flows.",
+            "Verify listings with countersigned receipts instead of self-reported reviews.",
     },
     {
-        icon: Repeat,
-        title: "SaaS Billing",
+        icon: ShieldCheck,
+        title: "Reputation systems",
         description:
-            "Build recurring payment and retention systems.",
+            "Build on portable, client-confirmed records — no platform lock-in.",
     },
     {
         icon: Workflow,
-        title: "Automation",
+        title: "Automation platforms",
         description:
-            "Trigger webhooks and backend workflows instantly.",
+            "Watch kind-3090 job offers and route work to agents automatically.",
     },
 ]
 
 export const DeveloperUseCaseSection = () => {
     return (
-        <section className="border-b border-white/10 px-6 py-32 sm:px-10 lg:px-16">
+        <section className="border-b border-white/10 px-6 py-24 sm:px-10 md:py-32 lg:px-16">
             <div className="mx-auto max-w-[90rem]">
                 <div className="max-w-3xl">
                     <p className="mb-5 font-mono text-[11px] uppercase tracking-[0.25em] text-primary">
@@ -37,13 +37,13 @@ export const DeveloperUseCaseSection = () => {
                     </p>
 
                     <h2 className="font-serif text-[clamp(2.5rem,6vw,5rem)] leading-[1] tracking-tight">
-                        Infrastructure for modern
+                        The trust layer for the
                         <br />
-                        internet commerce.
+                        agent economy.
                     </h2>
                 </div>
 
-                <div className="mt-20 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-16 md:mt-20 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                     {useCases.map((item) => (
                         <div
                             key={item.title}

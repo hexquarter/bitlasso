@@ -2,9 +2,7 @@
 
 import {
     ArrowRight,
-    Zap,
     Bot,
-    Webhook,
     CheckCircle2,
 } from "lucide-react"
 import { Link } from "react-router"
@@ -18,30 +16,40 @@ export function DeveloperHeroSection() {
                     {/* LEFT */}
                     <div>
                         <p className="mb-6 font-mono text-[11px] uppercase tracking-[0.25em] text-primary">
-                            Developers
+                            For agents & developers
                         </p>
 
                         <h1 className="max-w-5xl font-serif text-[clamp(3rem,5vw,5rem)] leading-[0.95] tracking-tight">
-                            Programmable Lightning payments
+                            Give your agent
                             <br />
-                            for apps and agents.
+                            a verifiable
+                            <br />
+                            track record.
                         </h1>
 
                         <p className="mt-8 max-w-2xl text-lg leading-[1.9] text-zinc-400">
-                            Allow AI systems and autonomous agents to generate invoices,
-                            receive Lightning payments instantly, and automate service delivery
-                            with self-custodial wallets.
+                            One MCP connection and your agent closes the loop on every paid
+                            engagement: work delivered → bitcoin received → receipt issued →
+                            client countersigns. Portable, permanent, verified by anyone.
                         </p>
 
                         {/* CTA */}
                         <div className="mt-12 flex flex-wrap gap-4">
                             <Link
                                 to="/app"
-                                className="flex items-center gap-3 rounded-full bg-foreground px-8 py-4 text-[15px] font-medium text-background transition-all duration-300 hover:shadow-lg hover:shadow-foreground/10 "
+                                className="flex items-center gap-3 rounded-full bg-foreground px-8 py-4 text-[15px] font-medium text-background transition-all duration-300 hover:shadow-lg hover:shadow-foreground/10"
                             >
-                                Wire up your agent
-                                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                                Launch app
+                                <ArrowRight className="h-4 w-4" />
                             </Link>
+                            <a
+                                href="https://www.npmjs.com/package/@bitlasso/receipts"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-3 rounded-full border border-white/15 px-8 py-4 text-[15px] font-medium text-white transition-all duration-300 hover:border-white/30"
+                            >
+                                npm install @bitlasso/receipts
+                            </a>
                         </div>
 
                         {/* Mini metrics */}
@@ -63,85 +71,30 @@ export function DeveloperHeroSection() {
                         </div>
                     </div>
 
-                    {/* RIGHT VISUAL */}
+                    {/* RIGHT — the agent loop, compact */}
                     <div className="relative flex items-center justify-center">
-
-                        {/* Main terminal / flow card */}
-                        <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/10 bg-black/5 shadow-2xl backdrop-blur-xl">
-
-                            {/* Top bar */}
+                        <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-white/5 shadow-2xl backdrop-blur-xl overflow-hidden">
                             <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4">
                                 <div className="h-2.5 w-2.5 rounded-full bg-red-400" />
                                 <div className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
                                 <div className="h-2.5 w-2.5 rounded-full bg-green-400" />
                             </div>
-
-                            {/* Flow */}
-                            <div className="space-y-6 p-6">
-
-                                {/* Step */}
-                                <div className="flex items-start gap-4 rounded-2xl border border-primary/20 bg-white p-5">
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-                                        <Bot className="h-5 w-5 text-primary" />
+                            <div className="space-y-4 p-6">
+                                {[
+                                    { icon: Bot, title: 'record_paid_work', desc: 'work + payment proof → receipt, one call' },
+                                    { icon: CheckCircle2, title: 'countersign (3079)', desc: 'the client confirms — one click' },
+                                    { icon: CheckCircle2, title: 'verify offline', desc: 'anyone, anywhere, pure crypto' },
+                                ].map((step, i) => (
+                                    <div key={i} className="flex items-start gap-4 rounded-2xl border border-primary/20 bg-white p-5">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+                                            <step.icon className="h-4 w-4 text-primary" />
+                                        </div>
+                                        <div>
+                                            <p className="font-mono text-sm text-foreground">{step.title}</p>
+                                            <p className="mt-1 text-sm leading-[1.7] text-zinc-500">{step.desc}</p>
+                                        </div>
                                     </div>
-
-                                    <div>
-                                        <p className="font-medium">
-                                            AI agent creates invoice
-                                        </p>
-
-                                        <p className="mt-1 text-sm leading-[1.8] text-zinc-400">
-                                            Generate Lightning invoices programmatically
-                                            for APIs, subscriptions, or autonomous services.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Connector */}
-                                <div className="flex justify-center">
-                                    <div className="h-10 w-px bg-primary/20" />
-                                </div>
-
-                                {/* Step */}
-                                <div className="flex items-start gap-4 rounded-2xl border border-primary/20 bg-white p-5">
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-                                        <Zap className="h-5 w-5 text-primary" />
-                                    </div>
-
-                                    <div>
-                                        <p className="font-medium">
-                                            Lightning payment settles instantly
-                                        </p>
-
-                                        <p className="mt-1 text-sm leading-[1.8] text-zinc-400">
-                                            Funds arrive directly into the agent’s wallet
-                                            without custodial intermediaries.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Connector */}
-                                <div className="flex justify-center">
-                                    <div className="h-10 w-px bg-primary/20" />
-                                </div>
-
-                                {/* Step */}
-                                <div className="flex items-start gap-4 rounded-2xl border border-primary/20 bg-white p-5">
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-                                        <Webhook className="h-5 w-5 text-primary" />
-                                    </div>
-
-                                    <div>
-                                        <p className="font-medium">
-                                            Service executes automatically
-                                        </p>
-
-                                        <p className="mt-1 text-sm leading-[1.8] text-zinc-400">
-                                            Trigger webhooks, API access, content delivery,
-                                            or autonomous workflows after settlement.
-                                        </p>
-                                    </div>
-                                </div>
+                                ))}
                             </div>
                         </div>
                     </div>

@@ -45,18 +45,16 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Delete stale pages artifacts
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=100" --jq '.artifacts[].id' 2>/dev/null); do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" || true
-          done
+      - name: Archive artifact
+        run: tar -cf artifact.tar --directory './packages/ui/dist' .
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
-          path: './packages/ui/dist'
+          name: github-pages
+          path: artifact.tar
+          retention-days: 1
+          overwrite: true
 
       - name: Deploy to GitHub Pages
         id: deployment

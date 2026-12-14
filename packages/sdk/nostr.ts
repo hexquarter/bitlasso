@@ -12,23 +12,24 @@ const pool = new SimplePool({
     enableReconnect: true
 });
 
+/** Public relays used for all BitLasso event storage. No backend relay — the protocol is backendless. */
+export const PUBLIC_RELAYS = [
+    'wss://nos.lol',
+    'wss://relay.damus.io',
+    'wss://relay.primal.net',
+    'wss://relay.nostrcheck.me',
+    'wss://relay.nostriches.club'
+]
+
 export class RelayConfig {
-    public backendRelay: string
     public backupRelays: string[]
 
     constructor(config: SDKConfig = {}) {
-        this.backendRelay = config.dev ? "ws://localhost:4000/nostr" : "wss://api.bitlasso.xyz/nostr"
-        this.backupRelays = [
-            'wss://relay.nostrcheck.me',
-            'wss://relay.nostriches.club',
-            'wss://nos.lol',
-            'wss://relay.damus.io',
-            'wss://relay.primal.net'
-        ]
+        this.backupRelays = PUBLIC_RELAYS
     }
 
     get relays(): string[] {
-        return [this.backendRelay, ...this.backupRelays]
+        return this.backupRelays
     }
 }
 
@@ -64,31 +65,21 @@ const replicateMissing = async (results: Array<{ relay: string, events: Event[] 
             if (missing.length === 0) return Promise.resolve()
 
             console.log(`pushing ${missing.length} missing events to ${relay}`, missing)
-            return Promise.allSettled(
-                missing.map(e => pool.publish([relay], e))
-            )
+            // SimplePool.publish returns one promise per relay: flatten before awaiting
+            const perRelayPublishes = missing.flatMap(e => Array.from(pool.publish([relay], e)))
+            return Promise.allSettled(perRelayPublishes)
         })
     )
 }
 
 const fetchAndSync = async (relayConfig: RelayConfig, filter: Filter) => {
     console.log('fetching events with filter', filter)
-    const backupPromises = relayConfig.backupRelays.map(relay => fetchRelayEvents(relay, filter))
-    const primaryResult = await fetchRelayEvents(relayConfig.backendRelay, filter).catch(() => {
-        return { events: [], relay: relayConfig.backendRelay }
-    })
-    if (primaryResult.events.length > 0) {
-        void (async () => {
-            const backupResults = await Promise.all(backupPromises)
-            const merged = mergeEvents([primaryResult, ...backupResults])
-            await replicateMissing([primaryResult, ...backupResults], merged)
-        })()
-        return primaryResult.events
-    }
-
-    const backupResults = await Promise.all(backupPromises)
-    const merged = mergeEvents([primaryResult, ...backupResults])
-    await replicateMissing([primaryResult, ...backupResults], merged)
+    const results = await Promise.all(
+        relayConfig.relays.map(relay => fetchRelayEvents(relay, filter))
+    )
+    const merged = mergeEvents(results)
+    // Best-effort replication so all public relays converge
+    await replicateMissing(results, merged)
     return merged
 }
 

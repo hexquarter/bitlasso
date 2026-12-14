@@ -148,18 +148,18 @@ export const LoginPage = () => {
                 {/* Center content */}
                 <div className="relative z-10 max-w-md">
                     <p className="font-mono text-sm font-medium tracking-[0.2em] text-foreground/40 uppercase">
-                        Business Dashboard
+                        Work receipts
                     </p>
                     <h1 className="mt-4 font-serif text-[clamp(2rem,4vw,3.5rem)] leading-[1.1] tracking-[-0.02em] text-foreground">
-                        Your checkout.
+                        Your work.
                         <br />
                         Your clients.
                         <br />
-                        <span className="text-primary">Your business.</span>
+                        <span className="text-primary">Your proof.</span>
                     </h1>
                     <p className="mt-6 text-base leading-relaxed text-foreground/50">
-                        Manage payment requests, track earned credits, and build
-                        lasting client relationships from a single dashboard.
+                        Issue verifiable work receipts, post jobs for agents, and
+                        build a portable reputation — from one dashboard.
                     </p>
                 </div>
 
@@ -167,7 +167,7 @@ export const LoginPage = () => {
                 <div className="relative z-10">
                     <blockquote className="border-l-2 border-primary/40 pl-5">
                         <p className="text-sm italic leading-relaxed text-foreground">
-                            {"\""}Bitcoin-native payments for the actual work.{"\""}
+                            {"\""}Every delivery leaves a receipt.{"\""}
                         </p>
                     </blockquote>
                 </div>
@@ -248,16 +248,14 @@ export const LoginPage = () => {
 
                     <div className="mt-10 max-w-md lg:hidden text-center">
                         <p className="font-mono text-[10px] font-medium tracking-[0.2em] text-foreground/40 uppercase">
-                            Business Dashboard
+                            Work receipts
                         </p>
                         <h1 className="mt-4 font-serif text-sm leading-[1.1] tracking-[-0.02em] text-foreground">
-                            Your checkout.
-                            Your clients.
-                            <span className="text-primary ml-1">Your business.</span>
+                            Your work. Your clients.
+                            <span className="text-primary ml-1">Your proof.</span>
                         </h1>
                         <p className="mt-1 text-[11px] leading-relaxed text-foreground/50">
-                            Bitcoin-native payments for the actual work.
-
+                            Every delivery leaves a receipt.
                         </p>
                     </div>
                 </div>

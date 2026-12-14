@@ -26,7 +26,7 @@ export class Client {
    */
   constructor(config: SDKConfig = {}) {
     this.apiUrl = config.apiUrl ||
-      (config.dev ? 'http://localhost:4000' : 'https://api.bitlasso.xyz');
+      'https://api.bitlasso.xyz'; // optional hosted checkout (legacy; core is backendless)
   }
 
   /**

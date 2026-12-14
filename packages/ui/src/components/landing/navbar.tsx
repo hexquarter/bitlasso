@@ -5,6 +5,7 @@ import { Menu, X } from "lucide-react"
 
 const links = [
     { label: "How it works", href: "/#how-it-works" },
+    { label: "Open jobs", href: "/jobs" },
     { label: "Verify a track record", href: "/reputation" },
     { label: "Developers", href: "/developers" },
 ]

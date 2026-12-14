@@ -9,6 +9,7 @@ import { TermsPage } from "./pages/landing/TermsPage"
 import { PrivacyPage } from "./pages/landing/PrivacyPage"
 import { DeveloperPage } from "./pages/landing/DeveloperPage"
 import { ReputationPage } from "./pages/landing/ReputationPage"
+import { JobsPage } from "./pages/landing/JobsPage"
 
 function ScrollToAnchor() {
     const location = useLocation();
@@ -41,6 +42,7 @@ export const Root = () => {
                 <Route path='/' Component={HomePage} />
                 <Route path='/developers' Component={DeveloperPage} />
                 <Route path='/reputation' Component={ReputationPage} />
+                <Route path='/jobs' Component={JobsPage} />
                 <Route path='/terms' Component={TermsPage} />
                 <Route path='/privacy' Component={PrivacyPage} />
                 <Route path='/app/*' element={

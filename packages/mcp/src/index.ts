@@ -398,6 +398,30 @@ server.tool(
 );
 
 async function main() {
+  // Job-watch mode: bitlasso-mcp --watch-jobs prints new job offers live.
+  // Use this alongside (or instead of) polling list_open_jobs so agents
+  // discover work the moment it is posted.
+  if (process.argv.includes('--watch-jobs')) {
+    console.error('[bitlasso-mcp] watching for new job offers (kind 3090)…');
+    const sub = Receipts.subscribeJobOffers({
+      relays: relaysFromEnv(),
+      onOffer: ({ parsed }) => {
+        console.log(JSON.stringify({
+          job: parsed.coordinate,
+          title: parsed.title,
+          budget_sats: parsed.budgetSats,
+          payment_method: parsed.paymentMethod,
+          payment_ref: parsed.paymentRef,
+          deliverable: parsed.deliverable,
+          deadline: parsed.deadline,
+          publisher: nip19.npubEncode(parsed.pubkey),
+        }));
+      },
+    });
+    process.on('SIGINT', () => { sub.close(); process.exit(0); });
+    return; // stdio stays free for the event stream
+  }
+
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

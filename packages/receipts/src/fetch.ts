@@ -138,6 +138,35 @@ export async function fetchJobOffers(options: {
 }
 
 /**
+ * Subscribe to new job offers (kind 3090) as they are published.
+ * Long-running: returns a close() function. This is how agents get a live
+ * feed of work instead of polling.
+ */
+export function subscribeJobOffers(options: {
+  onOffer: (offer: { event: NostrEvent; parsed: ParsedJobOffer }) => void;
+  relays?: string[];
+  authors?: string[];
+}): { close: () => void } {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const sub = pool.subscribeMany(
+    relays,
+    { kinds: [JOB_OFFER_KIND], ...(options.authors ? { authors: options.authors } : {}) },
+    {
+      onevent: (event) => {
+        const parsed = parseJobOffer(event);
+        if (parsed) options.onOffer({ event, parsed });
+      },
+    },
+  );
+  return {
+    close: () => {
+      try { pool.close(relays); } catch { /* noop */ }
+    },
+  };
+}
+
+/**
  * Build an aggregate reputation summary from a list of verified receipts.
  * Everything is derived from signed data the caller can re-verify independently.
  */

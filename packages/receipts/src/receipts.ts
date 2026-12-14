@@ -6,11 +6,13 @@ import {
   AGENT_REGISTRATION_KIND,
   JOB_CLAIM_KIND,
   JOB_OFFER_KIND,
+  PAYMENT_INTENT_KIND,
   WORK_CONFIRMATION_KIND,
   WORK_RECEIPT_KIND,
   type ParsedAgentRegistration,
   type ParsedJobClaim,
   type ParsedJobOffer,
+  type ParsedPaymentIntent,
   type ParsedReceipt,
   type PaymentMethod,
   type ReceiptVerification,
@@ -454,6 +456,59 @@ export function parseJobClaim(event: NostrEvent): ParsedJobClaim | null {
     createdAt: event.created_at,
     job: tagValue(event, 'job') ?? content.job ?? '',
     note: content.note,
+  };
+}
+
+/**
+ * Build the unsigned event template for a payment intent (kind 3103):
+ * the client's signed budget commitment for a job. This is what makes an
+ * agent confident the human will pay: the commitment is public and tied to
+ * the client's reputation (their other receipts and intents).
+ */
+export function draftPaymentIntent(data: {
+  jobCoordinate: string;
+  amountSats?: number;
+  paymentTo?: string;
+  expiresAt?: number;
+  createdAt?: number;
+  id?: string;
+}) {
+  const tags: string[][] = [
+    ['d', data.id ?? newReceiptId()],
+    ['job', data.jobCoordinate],
+    ['alt', 'Payment intent'],
+  ];
+  if (data.amountSats !== undefined) tags.push(['amount', String(data.amountSats)]);
+  if (data.paymentTo) tags.push(['payment_to', data.paymentTo]);
+  if (data.expiresAt) tags.push(['expiration', String(data.expiresAt)]);
+  return {
+    kind: PAYMENT_INTENT_KIND,
+    created_at: data.createdAt ?? Math.floor(Date.now() / 1000),
+    tags,
+    content: JSON.stringify({ job: data.jobCoordinate }),
+  };
+}
+
+export function createPaymentIntent(
+  secret: Uint8Array | string,
+  data: Parameters<typeof draftPaymentIntent>[0],
+): NostrEvent {
+  const sk = typeof secret === 'string' ? hexToBytes(secret) : secret;
+  return finalizeEvent(draftPaymentIntent(data), sk);
+}
+
+export function parsePaymentIntent(event: NostrEvent): ParsedPaymentIntent | null {
+  if (event.kind !== PAYMENT_INTENT_KIND) return null;
+  let content: { job?: string };
+  try { content = JSON.parse(event.content); } catch { return null; }
+  return {
+    id: tagValue(event, 'd') ?? '',
+    pubkey: event.pubkey,
+    createdAt: event.created_at,
+    job: tagValue(event, 'job') ?? content.job ?? '',
+    amountSats: tagValues(event, 'amount')[0] !== undefined ? Number(tagValue(event, 'amount')) : undefined,
+    paymentTo: tagValue(event, 'payment_to'),
+    expiresAt: tagValues(event, 'expiration')[0] !== undefined ? Number(tagValue(event, 'expiration')) : undefined,
   };
 }
 

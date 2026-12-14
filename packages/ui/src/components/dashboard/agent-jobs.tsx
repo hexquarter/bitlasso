@@ -209,10 +209,24 @@ export const AgentJobsPanel: React.FC<Props> = ({ wallet }) => {
       const publishedTo = await Receipts.publishEvent(signed as unknown as Parameters<typeof Receipts.publishEvent>[0])
       if (!publishedTo.length) {
         toast.error('No relay accepted the countersignature')
-      } else {
-        toast.success('Receipt confirmed', { description: `Countersigned · the agent's track record is now two-party verified` })
-        await load()
+        return
       }
+      toast.success('Receipt confirmed', { description: `Countersigned · the agent's track record is now two-party verified` })
+
+      // Automated settlement, still self-custodial: pay straight from this
+      // wallet to the receipt's embedded lightning address. The human's
+      // "Confirm" click IS the payment authorization — one act, no extra dialogs.
+      const inv = Receipts.computeReceiptInvoice({ amountSats: r.amountSats, feeBps: r.feeBps, feeTo: r.feeTo })
+      if (r.paymentTo && inv.totalSats > 0) {
+        try {
+          await wallet.sendLightningPayment(r.paymentTo, inv.totalSats)
+          toast.success('Payment sent', { description: `${inv.totalSats.toLocaleString()} sats → ${r.paymentTo}${inv.feeSats > 0 ? ` (incl. ${inv.feeSats} BitLasso fee)` : ''}` })
+        } catch (payErr) {
+          console.error('Auto-pay failed:', payErr)
+          toast.info('Payment needs your action', { description: `Send ${inv.totalSats.toLocaleString()} sats to ${r.paymentTo} with any lightning wallet — the address is on the receipt.` })
+        }
+      }
+      await load()
     } catch (err) {
       console.error('Failed to countersign:', err)
       toast.error('Could not countersign', { description: err instanceof Error ? err.message : String(err) })

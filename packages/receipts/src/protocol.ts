@@ -24,6 +24,9 @@ export const AGENT_HEARTBEAT_KIND = 3101;
 /** Addressable event (NIP-33): an agent claiming a job offer (first valid claim wins). */
 export const JOB_CLAIM_KIND = 3102;
 
+/** Addressable event (NIP-33): a client's signed budget commitment for a job — the agent's payment security. */
+export const PAYMENT_INTENT_KIND = 3103;
+
 export type PaymentMethod = 'bolt11' | 'payment_hash' | 'spark' | 'onchain' | 'none';
 
 export interface WorkReceiptData {
@@ -156,6 +159,21 @@ export interface ParsedJobClaim {
   /** Job offer coordinate (`3090:<pubkey>:<d>`) being claimed */
   job: string;
   note?: string;
+}
+
+export interface ParsedPaymentIntent {
+  id: string;
+  /** Pubkey of the payer (the client committing the budget) */
+  pubkey: string;
+  createdAt: number;
+  /** Job offer coordinate this budget covers */
+  job: string;
+  /** Committed amount in sats (what the agent receives) */
+  amountSats?: number;
+  /** Where the payment will be sent */
+  paymentTo?: string;
+  /** Intent expires at this unix time (seconds) */
+  expiresAt?: number;
 }
 
 export interface ReceiptVerification {

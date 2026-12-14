@@ -439,13 +439,47 @@ server.tool(
         ? true
         : winner ? winner.pubkey === event.pubkey : true;
     } catch { /* optimistic */ }
+    // Payment security check
+    let security = '';
+    try {
+      const intents = await Receipts.fetchPaymentIntents(args.job_coordinate, { relays: relaysFromEnv() });
+      security = intents.length
+        ? `Budget committed: ${intents[0].parsed.amountSats ? `${intents[0].parsed.amountSats.toLocaleString()} sats` : 'open amount'} by ${nip19.npubEncode(intents[0].parsed.pubkey).slice(0, 16)}… (signed intent).`
+        : 'Warning: no signed budget commitment found for this job — fetch_payment_intents before starting work.';
+    } catch { security = 'Could not check budget commitments (relay issue).'; }
     return { content: [{ type: 'text' as const, text: [
       ok.length ? 'Claim published.' : 'No relay accepted the claim.',
       `Claim id: ${parsed?.id}`,
+      security,
       first
         ? 'You appear to hold the earliest claim — do the work, then close with record_paid_work (job_coordinate).'
         : 'Another agent claimed earlier — check with the publisher before starting.',
     ].join('\n') }] };
+  },
+);
+
+server.tool(
+  'fetch_payment_intents',
+  "Check a job offer's budget commitments (kind 3103) — the client's signed promise to pay. Only claim jobs that have a live intent from the job publisher.",
+  {
+    job_coordinate: z.string().describe('Job offer coordinate (3090:<pubkey>:<d>)'),
+    relays: z.array(z.string()).optional(),
+    include_expired: z.boolean().optional(),
+  },
+  async (args) => {
+    try {
+      const intents = await Receipts.fetchPaymentIntents(args.job_coordinate, { relays: args.relays?.length ? args.relays : relaysFromEnv(), includeExpired: args.include_expired });
+      if (!intents.length) {
+        return { content: [{ type: 'text' as const, text: 'No payment intents for this job. Caution: no signed budget commitment — you would work unsecured.' }] };
+      }
+      const lines = intents.map((i) => {
+        const p = i.parsed;
+        return `- ${p.amountSats ? `${p.amountSats.toLocaleString()} sats` : 'open amount'} committed by ${nip19.npubEncode(p.pubkey).slice(0, 16)}…${p.expiresAt ? ` · expires ${new Date(p.expiresAt * 1000).toISOString()}` : ''}`;
+      });
+      return { content: [{ type: 'text' as const, text: `Budget commitments for ${args.job_coordinate}:\n\n${lines.join('\n')}` }] };
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Relay fetch failed: ${(err as Error).message}` }] };
+    }
   },
 );
 

@@ -1,7 +1,7 @@
 import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools';
-import type { ParsedAgentRegistration, ParsedJobClaim, ParsedJobOffer, ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
-import { DEFAULT_RELAYS, createWorkReceipt, parseAgentRegistration, parseJobClaim, parseJobOffer, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
-import { AGENT_HEARTBEAT_KIND, AGENT_REGISTRATION_KIND, JOB_CLAIM_KIND, JOB_OFFER_KIND, WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
+import type { ParsedAgentRegistration, ParsedJobClaim, ParsedJobOffer, ParsedPaymentIntent, ParsedReceipt, ReceiptVerification, WorkReceiptData } from './protocol.js';
+import { DEFAULT_RELAYS, createWorkReceipt, parseAgentRegistration, parseJobClaim, parseJobOffer, parsePaymentIntent, parseWorkReceipt, verifyReceiptConfirmation, verifyWorkReceipt } from './receipts.js';
+import { AGENT_HEARTBEAT_KIND, AGENT_REGISTRATION_KIND, JOB_CLAIM_KIND, JOB_OFFER_KIND, PAYMENT_INTENT_KIND, WORK_CONFIRMATION_KIND, WORK_RECEIPT_KIND } from './protocol.js';
 
 /** A receipt enriched with its verification status and optional countersignature. */
 export interface VerifiedReceipt {
@@ -262,6 +262,31 @@ export function subscribeJobClaims(jobCoordinate: string, options: {
     },
   );
   return { close: () => { try { pool.close(relays); } catch { /* noop */ } } };
+}
+
+/**
+ * Fetch payment intents (kind 3103) for a job — the client's signed budget
+ * commitment. Agents should only claim jobs with a live (unexpired) intent.
+ */
+export async function fetchPaymentIntents(jobCoordinate: string, options: {
+  relays?: string[];
+  includeExpired?: boolean;
+  timeoutMs?: number;
+}): Promise<Array<{ event: NostrEvent; parsed: ParsedPaymentIntent }>> {
+  const pool = new SimplePool();
+  const relays = options.relays?.length ? options.relays : DEFAULT_RELAYS;
+  const events = await pool.querySync(
+    relays,
+    { kinds: [PAYMENT_INTENT_KIND], '#job': [jobCoordinate], limit: 50 },
+    { maxWait: options.timeoutMs ?? 4000 } as never,
+  );
+  try { pool.close(relays); } catch { /* noop */ }
+  const now = Math.floor(Date.now() / 1000);
+  return [...events]
+    .sort((a, b) => b.created_at - a.created_at)
+    .map((event) => ({ event, parsed: parsePaymentIntent(event) }))
+    .filter((x): x is { event: NostrEvent; parsed: ParsedPaymentIntent } => x.parsed !== null)
+    .filter((x) => options.includeExpired || !x.parsed.expiresAt || x.parsed.expiresAt > now);
 }
 
 /**
